@@ -410,7 +410,7 @@
         SETTINGS_TABLE_NAME: 'cabinet_settings',
         GLOBAL_NOTE_RPC: 'get_cabinet_locked_note',
         DEFAULT_NOTE: '首充有效期为24小时，如没有首充就是已到期',
-        VERSION: 'v1.8-20261223-hide-cabinet-hint',
+        VERSION: 'v1.9-20261223-status-priority',
         TIMEOUT_MS: 15000
       };
 
@@ -690,24 +690,21 @@
         var status = record[CONFIG.STATUS_FIELD];
         var keyUsed = record[CONFIG.KEY_USED_FIELD] === true || record[CONFIG.KEY_USED_FIELD] === 1 || record[CONFIG.KEY_USED_FIELD] === 'true';
         if (status === 'used' || (status === 'stored' && keyUsed)) {
-          return { type: 'error', text: '该密钥已使用并作废，不能再次查询。' };
+          return { type: 'error', text: '密钥已使用，不能再次查询。' };
         }
         if (status === 'banned') {
           if (isBanActive(record)) {
             var reason = record.ban_reason ? '，原因：' + record.ban_reason : '';
             var until = record.banned_until ? '，解封时间：' + formatTime(record.banned_until) : '，永久封禁';
-            return { type: 'error', text: '该密钥已被封禁' + until + reason + '。' };
+            return { type: 'error', text: '密钥已被封禁' + until + reason + '。' };
           }
-          return { type: 'error', text: '该密钥的封禁已到期，但记录状态尚未恢复，请联系管理员解封。' };
-        }
-        if (status === 'used') {
-          return { type: 'error', text: '该密钥已使用并作废，不能再次查询。' };
+          return { type: 'error', text: '密钥封禁已到期，但状态尚未恢复，请联系管理员处理。' };
         }
         if (status === 'taken') {
-          return { type: 'error', text: '该柜内账号已被取出，无法继续查询。' };
+          return { type: 'error', text: '密钥对应账号已被取出。' };
         }
         if (status !== CONFIG.ACTIVE_STATUS) {
-          return { type: 'error', text: '当前记录状态为「' + status + '」，暂不可查询。' };
+          return { type: 'error', text: '密钥当前状态为「' + status + '」，暂不可查询。' };
         }
         return null;
       }
@@ -786,23 +783,13 @@
         var status = record[CONFIG.STATUS_FIELD];
         var keyUsed = record[CONFIG.KEY_USED_FIELD] === true || record[CONFIG.KEY_USED_FIELD] === 1 || record[CONFIG.KEY_USED_FIELD] === 'true';
         var cabinetMatched = !cabinetNo || actualCabinet === String(cabinetNo);
-        var cabinetText = cabinetNo
-          ? '卡密存在且柜号匹配'
-          : '卡密存在，状态可用';
 
-        if (cabinetNo && !cabinetMatched) {
-          return {
-            code: 'verify_cabinet_mismatch',
-            type: 'warning',
-            text: '卡密存在，但柜号不匹配，请重新选择柜号。'
-          };
-        }
-
+        // 状态异常优先：无论选择哪个柜号，都以卡密本身状态为准。
         if (status === 'used' || keyUsed) {
           return {
             code: 'verify_used',
             type: 'error',
-            text: cabinetText + '，但该密钥已使用并作废，不能再次查询。'
+            text: '密钥已使用，不能再次查询。'
           };
         }
         if (status === 'banned') {
@@ -812,27 +799,36 @@
             return {
               code: 'verify_banned',
               type: 'error',
-              text: cabinetText + '，但已被封禁' + until + reason + '。'
+              text: '密钥已被封禁' + until + reason + '。'
             };
           }
           return {
             code: 'verify_banned_expired',
             type: 'error',
-            text: cabinetText + '，但封禁状态尚未恢复，请联系管理员处理。'
+            text: '密钥封禁已到期，但状态尚未恢复，请联系管理员处理。'
           };
         }
         if (status === 'taken') {
           return {
             code: 'verify_taken',
             type: 'error',
-            text: cabinetText + '，但对应账号已被取出。'
+            text: '密钥对应账号已被取出。'
           };
         }
         if (status !== CONFIG.ACTIVE_STATUS) {
           return {
             code: 'verify_unavailable',
             type: 'warning',
-            text: cabinetText + '，但当前状态为「' + status + '」，暂不可查询。'
+            text: '密钥当前状态为「' + status + '」，暂不可查询。'
+          };
+        }
+
+        // 只有卡密状态正常时，才继续核对柜号。
+        if (cabinetNo && !cabinetMatched) {
+          return {
+            code: 'verify_cabinet_mismatch',
+            type: 'warning',
+            text: '卡密存在，但柜号不匹配，请重新选择柜号。'
           };
         }
 
@@ -856,13 +852,12 @@
         });
       }
 
-      function findStatusRecord(key, cabinetNo) {
+      function findStatusRecord(key) {
         var url = CONFIG.API_BASE.replace(/\/+$/, '') + '/' + encodeURIComponent(CONFIG.TABLE_NAME);
         var params = new URLSearchParams();
         params.set('apikey', CONFIG.API_KEY);
         params.set(CONFIG.KEY_FIELD, 'eq.' + key);
-        params.set(CONFIG.CABINET_FIELD, 'eq.' + cabinetNo);
-        params.set('select', 'status,key_used,banned_until,ban_reason');
+        params.set('select', 'cabinet_no,status,key_used,banned_until,ban_reason');
         params.set('order', 'updated_at.desc');
         params.set('limit', '1');
         return requestJson(url + '?' + params.toString(), 'GET');
@@ -912,7 +907,7 @@
 
           if (!Array.isArray(rows) || rows.length === 0) {
             runAutoVerify();
-            findStatusRecord(key, cabinetNo).then(function (statusRows) {
+            findStatusRecord(key).then(function (statusRows) {
               var statusRecord = Array.isArray(statusRows) && statusRows.length ? statusRows[0] : null;
               var blocked = statusRecord ? statusMessage(statusRecord) : null;
               hideResult();
