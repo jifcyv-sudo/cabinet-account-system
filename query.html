@@ -348,7 +348,6 @@
               <path d="m6 9 6 6 6-6"></path>
             </svg>
           </div>
-          <p class="hint">柜号固定为 1—10 号，必须与密钥同时匹配。</p>
         </div>
 
         <div class="actions">
@@ -411,7 +410,7 @@
         SETTINGS_TABLE_NAME: 'cabinet_settings',
         GLOBAL_NOTE_RPC: 'get_cabinet_locked_note',
         DEFAULT_NOTE: '首充有效期为24小时，如没有首充就是已到期',
-        VERSION: 'v1.7-20261223-verify-gate',
+        VERSION: 'v1.8-20261223-hide-cabinet-hint',
         TIMEOUT_MS: 15000
       };
 
@@ -789,13 +788,13 @@
         var cabinetMatched = !cabinetNo || actualCabinet === String(cabinetNo);
         var cabinetText = cabinetNo
           ? '卡密存在且柜号匹配'
-          : '卡密存在，属于 ' + (actualCabinet || '未知') + ' 号柜';
+          : '卡密存在，状态可用';
 
         if (cabinetNo && !cabinetMatched) {
           return {
             code: 'verify_cabinet_mismatch',
             type: 'warning',
-            text: '卡密存在，但它属于 ' + (actualCabinet || '未知') + ' 号柜，请选择对应柜号后再查询。'
+            text: '卡密存在，但柜号不匹配，请重新选择柜号。'
           };
         }
 
@@ -841,8 +840,8 @@
           code: 'verify_valid',
           type: 'success',
           text: cabinetNo
-            ? '校验通过：卡密存在，且与 ' + cabinetNo + ' 号柜匹配，当前可以查询。'
-            : '卡密存在，属于 ' + (actualCabinet || '未知') + ' 号柜，状态可用；选择柜号后可核对柜号。'
+            ? '校验通过：卡密存在，柜号匹配，当前可以查询。'
+            : '卡密存在，状态可用；请选择柜号后核对。'
         };
       }
 
