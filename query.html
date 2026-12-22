@@ -241,6 +241,9 @@
     .data-row:last-child { border-bottom: none; }
     .data-key { color: var(--muted); font-weight: 650; }
     .data-value { color: var(--text); word-break: break-word; white-space: pre-wrap; }
+    .global-note-row { background: #fffbeb; }
+    .global-note-row .data-key { color: #b45309; }
+    .global-note-row .data-value { color: #78350f; font-weight: 700; }
     .copy-inline-btn {
       margin-top: 7px;
       min-height: 30px;
@@ -365,7 +368,9 @@
         SHOW_RAW_JSON: true,
         SAVE_LAST_KEY: false,
         STORAGE_KEY: 'cabinet_query_last_key_v1',
-        VERSION: 'v1.2-20261222-rpc-post',
+        SETTINGS_TABLE_NAME: 'cabinet_settings',
+        GLOBAL_NOTE_RPC: 'get_cabinet_locked_note',
+        VERSION: 'v1.3-20261222-global-note',
         TIMEOUT_MS: 15000
       };
 
@@ -379,6 +384,7 @@
       var messageBox = document.getElementById('messageBox');
       var resultBox = document.getElementById('resultBox');
       var dataList = document.getElementById('dataList');
+      var globalNote = '';
       var keyUseBadge = document.getElementById('keyUseBadge');
       var viewBadge = document.getElementById('viewBadge');
 
@@ -523,10 +529,31 @@
         document.body.removeChild(ta);
       }
 
+      function appendGlobalNoteRow() {
+        if (!globalNote || !globalNote.trim()) return;
+        var row = document.createElement('div');
+        row.className = 'data-row global-note-row';
+
+        var label = document.createElement('div');
+        label.className = 'data-key';
+        label.textContent = '全局备注';
+
+        var valueWrap = document.createElement('div');
+        valueWrap.className = 'data-value';
+        var value = document.createElement('div');
+        value.textContent = globalNote;
+        valueWrap.appendChild(value);
+
+        row.appendChild(label);
+        row.appendChild(valueWrap);
+        dataList.appendChild(row);
+      }
+
       function renderResult(record) {
         hideMessage();
         dataList.innerHTML = '';
         renderStatusBadges(record);
+        appendGlobalNoteRow();
 
         var keys = CONFIG.SELECT_FIELDS.length
           ? CONFIG.SELECT_FIELDS.slice()
@@ -661,6 +688,17 @@
         return requestJson(buildQueryUrl(), 'POST', buildQueryBody(key, cabinetNo));
       }
 
+      function loadGlobalNote() {
+        var url = CONFIG.API_BASE.replace(/\/+$/, '') + '/rpc/' + encodeURIComponent(CONFIG.GLOBAL_NOTE_RPC);
+        return requestJson(url, 'POST', '{}').then(function (data) {
+          globalNote = typeof data === 'string' ? data : '';
+          return globalNote;
+        }).catch(function () {
+          globalNote = '';
+          return '';
+        });
+      }
+
       function findStatusRecord(key, cabinetNo) {
         var url = CONFIG.API_BASE.replace(/\/+$/, '') + '/' + encodeURIComponent(CONFIG.TABLE_NAME);
         var params = new URLSearchParams();
@@ -703,7 +741,9 @@
         setLoading(true);
         showMessage('info', '正在匹配密钥与柜号…');
 
-        queryRemote(key, cabinetNo).then(function (rows) {
+        loadGlobalNote().then(function () {
+          return queryRemote(key, cabinetNo);
+        }).then(function (rows) {
           setLoading(false);
 
           if (!Array.isArray(rows) || rows.length === 0) {
@@ -811,6 +851,7 @@
 
       renderCabinetOptions();
       clearAll();
+      loadGlobalNote();
       form.addEventListener('submit', handleQuery);
       clearBtn.addEventListener('click', clearAll);
       keyInput.addEventListener('input', function () { keyInput.classList.remove('invalid'); });

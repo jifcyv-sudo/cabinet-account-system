@@ -371,6 +371,7 @@ var CONFIG = {
   REALTIME_POLL_MS: 5000,
   SESSION_KEY: 'cabinet_admin_session_v1',
   NOTE_LOCK_KEY: 'cabinet_admin_note_lock_v1',
+  SETTINGS_TABLE_NAME: 'cabinet_settings',
   TIMEOUT_MS: 15000
 };
 
@@ -473,13 +474,15 @@ function saveNoteLock(note) {
 function clearNoteLock() {
   try { localStorage.removeItem(CONFIG.NOTE_LOCK_KEY); } catch (e) {}
 }
-function applyNoteLockState() {
+function applyNoteLockState(noteOverride) {
   var noteEl = $('addNote');
   var btn = $('noteLockBtn');
   if (!noteEl || !btn) return;
   var lock = getNoteLock();
-  if (lock && lock.locked) {
-    noteEl.value = lock.note || '';
+  var locked = !!(lock && lock.locked);
+  var note = noteOverride !== undefined ? noteOverride : (lock ? lock.note : '');
+  if (locked) {
+    noteEl.value = note || '';
     noteEl.readOnly = true;
     noteEl.classList.add('locked-input');
     btn.classList.add('locked');
@@ -492,6 +495,38 @@ function applyNoteLockState() {
     btn.setAttribute('aria-pressed', 'false');
     btn.textContent = '🔓 锁定备注';
   }
+}
+
+async function loadGlobalNoteLock() {
+  try {
+    var rows = await supabaseRequest('/' + CONFIG.SETTINGS_TABLE_NAME + '?select=locked_note,note_locked,updated_at&id=eq.1&limit=1', {
+      method: 'GET'
+    });
+    var row = Array.isArray(rows) && rows.length ? rows[0] : null;
+    if (row && row.note_locked) {
+      saveNoteLock(row.locked_note || '');
+      applyNoteLockState(row.locked_note || '');
+      return true;
+    }
+    clearNoteLock();
+    applyNoteLockState('');
+    return false;
+  } catch (err) {
+    applyNoteLockState();
+    return false;
+  }
+}
+
+async function saveGlobalNoteLock(note, locked) {
+  var session = getSession();
+  return supabaseRequest('/rpc/set_cabinet_locked_note', {
+    method: 'POST',
+    body: JSON.stringify({
+      p_note: note || '',
+      p_locked: !!locked,
+      p_updated_by: session && session.email ? session.email : null
+    })
+  });
 }
 function getAccessToken() {
   var session = getSession();
@@ -806,25 +841,42 @@ $('fillFirstGenBtn').addEventListener('click', function () {
   toast('已填入第一个密码');
 });
 
-$('noteLockBtn').addEventListener('click', function () {
+$('noteLockBtn').addEventListener('click', async function () {
   var noteEl = $('addNote');
+  var btn = $('noteLockBtn');
   var lock = getNoteLock();
-  if (lock && lock.locked) {
-    clearNoteLock();
-    applyNoteLockState();
-    noteEl.focus();
-    toast('备注已解锁，可继续修改');
-    return;
-  }
+  var shouldUnlock = !!(lock && lock.locked);
   var note = noteEl.value;
-  if (!note.trim()) {
+
+  if (!shouldUnlock && !note.trim()) {
     toast('请先填写要锁定的备注内容');
     noteEl.focus();
     return;
   }
-  saveNoteLock(note);
-  applyNoteLockState();
-  toast('备注已锁定，刷新或重新登录都会保留');
+  if (!getAccessToken()) {
+    toast('登录状态已丢失，请退出后重新登录');
+    showLogin();
+    return;
+  }
+
+  btn.disabled = true;
+  try {
+    await saveGlobalNoteLock(shouldUnlock ? '' : note, !shouldUnlock);
+    if (shouldUnlock) {
+      clearNoteLock();
+      applyNoteLockState('');
+      noteEl.focus();
+      toast('全局备注已解锁，查询端将不再显示');
+    } else {
+      saveNoteLock(note);
+      applyNoteLockState(note);
+      toast('全局备注已锁定，切换柜号和查询端都会显示');
+    }
+  } catch (err) {
+    toast('备注锁定失败：' + err.message);
+  } finally {
+    btn.disabled = false;
+  }
 });
 
 $('addNote').addEventListener('input', function () {
@@ -848,12 +900,13 @@ $('generatedList').addEventListener('click', function (e) {
 $('addForm').addEventListener('submit', async function (e) {
   e.preventDefault();
   var btn = e.target.querySelector('button[type="submit"]');
+  var noteLock = getNoteLock();
   var payload = {
     cabinet_no: String($('addCabinetNo').value),
     secret_key: $('addSecretKey').value.trim(),
     account: $('addAccount').value.trim(),
     account_secret: $('addAccountSecret').value.trim(),
-    note: $('addNote').value.trim(),
+    note: noteLock && noteLock.locked ? '' : $('addNote').value.trim(),
     status: 'stored',
     key_used: false,
     user_viewed: false
@@ -877,7 +930,6 @@ $('addForm').addEventListener('submit', async function (e) {
     });
     toast('已保存到柜子数据库');
     e.target.reset();
-    clearNoteLock();
     applyNoteLockState();
     state.generatedPasswords = [];
     renderGeneratedPasswords();
@@ -1210,6 +1262,7 @@ function openEditModal(record) {
     clearSession();
     showLogin();
   }
+  loadGlobalNoteLock();
 })();
 </script>
 </body>
