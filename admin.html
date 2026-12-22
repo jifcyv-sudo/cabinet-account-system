@@ -270,7 +270,7 @@
               <label for="addNote">备注</label>
               <button class="note-lock-btn" type="button" id="noteLockBtn" aria-pressed="false">🔓 锁定备注</button>
             </div>
-            <textarea id="addNote" placeholder="存放说明、物品信息、取件备注等"></textarea>
+            <textarea id="addNote" placeholder="首充有效期为24小时，如没有首充就是已到期"></textarea>
           </div>
         </div>
         <div class="form-actions">
@@ -371,6 +371,7 @@ var CONFIG = {
   REALTIME_POLL_MS: 5000,
   SESSION_KEY: 'cabinet_admin_session_v1',
   NOTE_LOCK_KEY: 'cabinet_admin_note_lock_v1',
+  DEFAULT_NOTE: '首充有效期为24小时，如没有首充就是已到期',
   SETTINGS_TABLE_NAME: 'cabinet_settings',
   TIMEOUT_MS: 15000
 };
@@ -474,6 +475,10 @@ function saveNoteLock(note) {
 function clearNoteLock() {
   try { localStorage.removeItem(CONFIG.NOTE_LOCK_KEY); } catch (e) {}
 }
+function getEffectiveNote(value) {
+  var note = String(value == null ? '' : value).trim();
+  return note || CONFIG.DEFAULT_NOTE;
+}
 function applyNoteLockState(noteOverride) {
   var noteEl = $('addNote');
   var btn = $('noteLockBtn');
@@ -489,6 +494,7 @@ function applyNoteLockState(noteOverride) {
     btn.setAttribute('aria-pressed', 'true');
     btn.textContent = '🔒 已锁定，点击解锁';
   } else {
+    noteEl.value = note || CONFIG.DEFAULT_NOTE;
     noteEl.readOnly = false;
     noteEl.classList.remove('locked-input');
     btn.classList.remove('locked');
@@ -509,7 +515,7 @@ async function loadGlobalNoteLock() {
       return true;
     }
     clearNoteLock();
-    applyNoteLockState('');
+    applyNoteLockState(CONFIG.DEFAULT_NOTE);
     return false;
   } catch (err) {
     applyNoteLockState();
@@ -846,13 +852,8 @@ $('noteLockBtn').addEventListener('click', async function () {
   var btn = $('noteLockBtn');
   var lock = getNoteLock();
   var shouldUnlock = !!(lock && lock.locked);
-  var note = noteEl.value;
+  var note = getEffectiveNote(noteEl.value);
 
-  if (!shouldUnlock && !note.trim()) {
-    toast('请先填写要锁定的备注内容');
-    noteEl.focus();
-    return;
-  }
   if (!getAccessToken()) {
     toast('登录状态已丢失，请退出后重新登录');
     showLogin();
@@ -864,7 +865,7 @@ $('noteLockBtn').addEventListener('click', async function () {
     await saveGlobalNoteLock(shouldUnlock ? '' : note, !shouldUnlock);
     if (shouldUnlock) {
       clearNoteLock();
-      applyNoteLockState('');
+      applyNoteLockState(CONFIG.DEFAULT_NOTE);
       noteEl.focus();
       toast('全局备注已解锁，查询端将不再显示');
     } else {
@@ -884,6 +885,22 @@ $('addNote').addEventListener('input', function () {
   if (lock && lock.locked) {
     saveNoteLock(this.value);
   }
+});
+
+$('addNote').addEventListener('focus', function () {
+  if (!this.readOnly && this.value.trim() === CONFIG.DEFAULT_NOTE) {
+    this.select();
+  }
+});
+
+$('addNote').addEventListener('blur', function () {
+  if (!this.readOnly && !this.value.trim()) {
+    this.value = CONFIG.DEFAULT_NOTE;
+  }
+});
+
+$('addForm').addEventListener('reset', function () {
+  setTimeout(function () { applyNoteLockState(); }, 0);
 });
 
 $('generatedList').addEventListener('click', function (e) {
@@ -906,7 +923,7 @@ $('addForm').addEventListener('submit', async function (e) {
     secret_key: $('addSecretKey').value.trim(),
     account: $('addAccount').value.trim(),
     account_secret: $('addAccountSecret').value.trim(),
-    note: noteLock && noteLock.locked ? '' : $('addNote').value.trim(),
+    note: noteLock && noteLock.locked ? '' : getEffectiveNote($('addNote').value),
     status: 'stored',
     key_used: false,
     user_viewed: false

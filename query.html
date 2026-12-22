@@ -370,7 +370,8 @@
         STORAGE_KEY: 'cabinet_query_last_key_v1',
         SETTINGS_TABLE_NAME: 'cabinet_settings',
         GLOBAL_NOTE_RPC: 'get_cabinet_locked_note',
-        VERSION: 'v1.3-20261222-global-note',
+        DEFAULT_NOTE: '首充有效期为24小时，如没有首充就是已到期',
+        VERSION: 'v1.4-20261223-default-note',
         TIMEOUT_MS: 15000
       };
 
@@ -491,6 +492,9 @@
       ];
 
       function displayValue(key, value) {
+        if (key === 'note' && (value === null || value === undefined || String(value).trim() === '')) {
+          return CONFIG.DEFAULT_NOTE;
+        }
         if (value === null || value === undefined || value === '') return '—';
         if (key === 'status') {
           var map = { stored: '存放中', used: '已作废', taken: '已取出', banned: '已封禁' };
