@@ -1,0 +1,1141 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>管理端账号后台</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  :root {
+    --blue: #2563eb;
+    --blue-deep: #1d4ed8;
+    --blue-grad: linear-gradient(135deg, #2f7cf6, #1d5fd6);
+    --blue-light: #e8f0fe;
+    --blue-border: #d6e3fb;
+    --bg: #eef4ff;
+    --card: #ffffff;
+    --txt: #1e2a44;
+    --txt-dim: #64748b;
+    --red: #dc2626;
+    --red-light: #fef2f2;
+    --green: #16a34a;
+    --green-light: #f0fdf4;
+    --amber: #d97706;
+    --amber-light: #fffbeb;
+  }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+    background: var(--bg);
+    color: var(--txt);
+    -webkit-font-smoothing: antialiased;
+  }
+  button, input, select, textarea { font-family: inherit; }
+  .login-page {
+    position: fixed; inset: 0; z-index: 100;
+    display: flex; align-items: center; justify-content: center;
+    padding: 24px;
+    background: linear-gradient(160deg, #d7e5ff 0%, #eaf2ff 46%, #f7faff 100%);
+  }
+  .login-page[hidden] { display: none; }
+  .login-card {
+    width: 100%; max-width: 400px; background: #fff; border-radius: 20px; overflow: hidden;
+    box-shadow: 0 28px 70px rgba(15, 42, 110, .30);
+  }
+  .login-top { background: var(--blue-grad); padding: 28px 24px 24px; text-align: center; color: #fff; }
+  .login-top .icon { width: 56px; height: 56px; margin: 0 auto 12px; border-radius: 16px; background: rgba(255,255,255,.18); display: flex; align-items: center; justify-content: center; font-size: 28px; }
+  .login-top h2 { font-size: 22px; font-weight: 700; letter-spacing: 1px; }
+  .login-top p { font-size: 13px; opacity: .86; margin-top: 6px; }
+  .login-body { padding: 24px; }
+  .field { margin-bottom: 16px; }
+  .field label { display: block; font-size: 13.5px; font-weight: 600; margin-bottom: 8px; }
+  .field input, .field select, .field textarea {
+    width: 100%; min-height: 46px; padding: 11px 14px; font-size: 15px; color: var(--txt);
+    background: #f7faff; border: 1.5px solid var(--blue-border); border-radius: 12px; outline: none;
+  }
+  .field textarea { min-height: 78px; resize: vertical; line-height: 1.5; }
+  .field input:focus, .field select:focus, .field textarea:focus { border-color: var(--blue); background: #fff; box-shadow: 0 0 0 3px rgba(37,99,235,.14); }
+  .login-error { display: none; color: var(--red); font-size: 13px; margin: -6px 0 12px; }
+  .login-error.show { display: block; }
+  .primary-btn {
+    width: 100%; min-height: 46px; border: none; border-radius: 12px;
+    background: var(--blue-grad); color: #fff; font-size: 15px; font-weight: 700; cursor: pointer;
+    box-shadow: 0 10px 24px rgba(37,99,235,.28);
+  }
+  .primary-btn:active { transform: scale(.98); }
+  .admin-page { display: none; min-height: 100vh; }
+  .admin-page.show { display: block; }
+  .topbar {
+    position: sticky; top: 0; z-index: 20; background: var(--blue-grad); color: #fff;
+    padding: 15px 18px; display: flex; align-items: center; justify-content: space-between; gap: 12px;
+    box-shadow: 0 4px 18px rgba(37,99,235,.28);
+  }
+  .brand { display: flex; align-items: center; gap: 10px; font-size: 17px; font-weight: 700; }
+  .brand .logo { width: 32px; height: 32px; border-radius: 9px; background: rgba(255,255,255,.18); display: flex; align-items: center; justify-content: center; }
+  .logout-btn { background: rgba(255,255,255,.16); color: #fff; border: 1px solid rgba(255,255,255,.35); padding: 7px 14px; border-radius: 999px; font-size: 13px; cursor: pointer; }
+  .wrap { max-width: 980px; margin: 0 auto; padding: 18px 14px 56px; }
+  .stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-bottom: 16px; }
+  .stat { background: var(--card); border: 1px solid var(--blue-border); border-radius: 14px; padding: 14px 12px; box-shadow: 0 6px 20px rgba(37,99,235,.07); }
+  .stat .num { font-size: 23px; font-weight: 800; color: var(--blue-deep); line-height: 1.2; }
+  .stat .label { font-size: 12px; color: var(--txt-dim); margin-top: 4px; }
+  .panel { background: var(--card); border: 1px solid var(--blue-border); border-radius: 16px; padding: 16px; margin-bottom: 16px; box-shadow: 0 6px 20px rgba(37,99,235,.07); }
+  .panel-title { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 13px; }
+  .panel-title h3 { font-size: 16px; font-weight: 800; }
+  .panel-title .hint { font-size: 12px; color: var(--txt-dim); }
+  .search-row { display: flex; gap: 9px; }
+  .search-row input { flex: 1; min-width: 0; height: 44px; padding: 0 13px; border: 1.5px solid var(--blue-border); border-radius: 11px; background: #f7faff; outline: none; }
+  .search-row input:focus { border-color: var(--blue); background: #fff; }
+  .btn { border: none; border-radius: 10px; min-height: 40px; padding: 0 15px; font-size: 13.5px; font-weight: 700; cursor: pointer; white-space: nowrap; }
+  .btn-blue { background: var(--blue-grad); color: #fff; }
+  .btn-light { background: var(--blue-light); color: var(--blue-deep); border: 1px solid var(--blue-border); }
+  .btn-green { background: var(--green-light); color: var(--green); border: 1px solid #bbf7d0; }
+  .btn-red { background: var(--red-light); color: var(--red); border: 1px solid #fecaca; }
+  .btn-amber { background: var(--amber-light); color: var(--amber); border: 1px solid #fde68a; }
+  .btn-gray { background: #f1f5f9; color: #475569; border: 1px solid #e2e8f0; }
+  .btn:disabled { opacity: .55; cursor: not-allowed; }
+  .form-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; }
+  .form-grid .full { grid-column: 1 / -1; }
+  .form-actions { display: flex; gap: 10px; margin-top: 14px; flex-wrap: wrap; }
+  .generator-row { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 8px; }
+  .generator-row .btn { min-height: 36px; padding: 0 12px; font-size: 12.5px; }
+  .generator-row .btn:disabled { opacity: .62; cursor: not-allowed; }
+  .generated-list { margin-top: 10px; border: 1px solid var(--blue-border); border-radius: 12px; background: #f8fbff; padding: 10px; display: flex; flex-direction: column; gap: 7px; }
+  .generated-item { display: flex; align-items: center; justify-content: space-between; gap: 10px; background: #fff; border: 1px solid #e4edfb; border-radius: 10px; padding: 8px 10px; }
+  .generated-item code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 13.5px; font-weight: 700; color: var(--blue-deep); word-break: break-all; }
+  .generated-item button { flex: none; min-height: 32px; padding: 0 10px; border-radius: 8px; border: 1px solid var(--blue-border); background: var(--blue-light); color: var(--blue-deep); font-size: 12px; font-weight: 700; cursor: pointer; }
+  .table-wrap { overflow-x: auto; border: 1px solid #e8eefb; border-radius: 13px; }
+  table { width: 100%; border-collapse: collapse; min-width: 760px; background: #fff; }
+  th, td { padding: 12px 13px; text-align: left; border-bottom: 1px solid #edf2fb; font-size: 13.5px; vertical-align: top; }
+  th { background: #f7faff; color: #475569; font-size: 12.5px; font-weight: 800; white-space: nowrap; }
+  tr:last-child td { border-bottom: none; }
+  .cell-main { font-weight: 700; color: var(--txt); word-break: break-all; }
+  .cell-sub { color: var(--txt-dim); font-size: 12px; margin-top: 3px; word-break: break-all; }
+  .badge { display: inline-flex; align-items: center; padding: 3px 9px; border-radius: 999px; font-size: 12px; font-weight: 700; white-space: nowrap; }
+  .badge-stored { background: var(--green-light); color: var(--green); }
+  .badge-taken { background: #f1f5f9; color: #64748b; }
+  .badge-banned { background: var(--red-light); color: var(--red); }
+  .badge-temp { background: var(--amber-light); color: var(--amber); }
+  .row-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+  .empty { padding: 34px 16px; text-align: center; color: var(--txt-dim); font-size: 14px; }
+  .toast { position: fixed; left: 50%; bottom: 28px; transform: translateX(-50%) translateY(20px); z-index: 200; background: #111827; color: #fff; padding: 11px 18px; border-radius: 999px; font-size: 13.5px; opacity: 0; pointer-events: none; transition: .22s; max-width: calc(100vw - 32px); text-align: center; }
+  .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+  .modal-mask { position: fixed; inset: 0; z-index: 150; background: rgba(15,23,42,.48); display: none; align-items: flex-end; justify-content: center; padding: 0; }
+  .modal-mask.show { display: flex; }
+  .modal { width: 100%; max-width: 560px; background: #fff; border-radius: 22px 22px 0 0; padding: 20px 18px 24px; max-height: 88vh; overflow-y: auto; animation: up .24s ease both; }
+  @keyframes up { from { transform: translateY(30px); opacity: .4; } to { transform: translateY(0); opacity: 1; } }
+  .modal-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 15px; }
+  .modal-head h3 { font-size: 17px; font-weight: 800; }
+  .close-btn { width: 34px; height: 34px; border: none; border-radius: 50%; background: #f1f5f9; color: #475569; font-size: 18px; cursor: pointer; }
+  .tabs { display: flex; gap: 8px; margin-bottom: 14px; }
+  .tab { flex: 1; min-height: 40px; border: 1px solid var(--blue-border); background: #f7faff; color: var(--blue-deep); border-radius: 11px; font-weight: 700; cursor: pointer; }
+  .tab.active { background: var(--blue-grad); color: #fff; border-color: transparent; }
+  .log-list { display: flex; flex-direction: column; gap: 9px; }
+  .log-item { border: 1px solid #e8eefb; border-radius: 12px; padding: 11px 12px; background: #fbfdff; }
+  .log-top { display: flex; justify-content: space-between; gap: 10px; font-size: 12.5px; color: var(--txt-dim); margin-bottom: 5px; }
+  .log-main { font-size: 13.5px; word-break: break-all; }
+  .danger-note { background: var(--red-light); border: 1px solid #fecaca; color: #991b1b; border-radius: 12px; padding: 11px 13px; font-size: 13px; line-height: 1.55; margin-bottom: 12px; }
+  .config-note { font-size: 12px; color: var(--txt-dim); line-height: 1.6; margin-top: 10px; }
+  .live-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 14px; padding: 12px 14px; border: 1px solid #bbf7d0; background: #f0fdf4; border-radius: 13px; }
+  .live-row .live-text { font-size: 13.5px; color: #166534; font-weight: 700; }
+  .switch { position: relative; display: inline-flex; align-items: center; gap: 9px; font-size: 13px; color: #166534; font-weight: 700; cursor: pointer; }
+  .switch input { position: absolute; opacity: 0; width: 0; height: 0; }
+  .slider { width: 42px; height: 24px; border-radius: 999px; background: #cbd5e1; position: relative; transition: .2s; flex: none; }
+  .slider::before { content: ''; position: absolute; width: 18px; height: 18px; left: 3px; top: 3px; background: #fff; border-radius: 50%; transition: .2s; box-shadow: 0 2px 6px rgba(15,23,42,.2); }
+  .switch input:checked + .slider { background: #16a34a; }
+  .switch input:checked + .slider::before { transform: translateX(18px); }
+  .status-stack { display: flex; flex-direction: column; gap: 5px; align-items: flex-start; }
+  .mini-badge { display: inline-flex; align-items: center; padding: 3px 8px; border-radius: 999px; font-size: 11.5px; font-weight: 800; white-space: nowrap; }
+  .mini-used { background: #fff7ed; color: #c2410c; }
+  .mini-unused { background: #f0fdf4; color: #15803d; }
+  .mini-viewed { background: #eff6ff; color: #1d4ed8; }
+  .mini-unviewed { background: #f8fafc; color: #64748b; border: 1px solid #e2e8f0; }
+  @media (max-width: 720px) {
+    .stats { grid-template-columns: repeat(2, 1fr); }
+    .form-grid { grid-template-columns: 1fr; }
+    .wrap { padding: 14px 10px 44px; }
+    .panel { padding: 14px; }
+    .search-row { flex-wrap: wrap; }
+    .search-row input { flex-basis: 100%; }
+    .search-row .btn { flex: 1; }
+  }
+</style>
+</head>
+<body>
+
+<div class="login-page" id="loginPage">
+  <div class="login-card">
+    <div class="login-top">
+      <div class="icon">🗄️</div>
+      <h2>管理端账号后台</h2>
+      <p>管理员登录后录入柜内账号、管理密钥与查询日志</p>
+    </div>
+    <div class="login-body">
+      <div class="field">
+        <label for="adminEmail">管理员邮箱</label>
+        <input id="adminEmail" type="email" autocomplete="username" placeholder="请输入管理员邮箱">
+      </div>
+      <div class="field">
+        <label for="adminPassword">管理员密码</label>
+        <input id="adminPassword" type="password" autocomplete="current-password" placeholder="请输入密码">
+      </div>
+      <div class="login-error" id="loginError"></div>
+      <button class="primary-btn" id="loginBtn">登录管理端</button>
+      <div class="config-note">已启用 Supabase Auth 管理员登录。邮箱和密码验证通过后才能进入后台；新增、编辑、封禁、取出和删除均会写入数据库。</div>
+    </div>
+  </div>
+</div>
+
+<div class="admin-page" id="adminPage">
+  <header class="topbar">
+    <div class="brand"><span class="logo">🗄️</span>管理端账号后台</div>
+    <button class="logout-btn" id="logoutBtn">退出登录</button>
+  </header>
+
+  <main class="wrap">
+    <section class="stats">
+      <div class="stat"><div class="num" id="statTotal">0</div><div class="label">柜内账号</div></div>
+      <div class="stat"><div class="num" id="statStored">0</div><div class="label">存放中</div></div>
+      <div class="stat"><div class="num" id="statBanned">0</div><div class="label">封禁密钥</div></div>
+      <div class="stat"><div class="num" id="statLogs">0</div><div class="label">查询记录</div></div>
+    </section>
+
+    <section class="panel">
+      <div class="panel-title">
+        <h3>手动搜索</h3>
+        <span class="hint">输入后必须点击搜索按钮</span>
+      </div>
+      <div class="live-row">
+        <div class="live-text">实时连接：管理员保存或上传后，查询端会自动获取最新柜子数据。</div>
+        <label class="switch">
+          <input type="checkbox" id="realtimeToggle" checked>
+          <span class="slider"></span>
+          <span id="realtimeLabel">实时同步已开启</span>
+        </label>
+      </div>
+      <div class="search-row">
+        <input id="searchInput" type="text" placeholder="搜索柜号、密钥、账号、备注或状态">
+        <button class="btn btn-blue" id="searchBtn">搜索</button>
+        <button class="btn btn-light" id="clearSearchBtn">清空</button>
+        <button class="btn btn-light" id="refreshBtn">刷新</button>
+      </div>
+    </section>
+
+    <section class="panel">
+      <div class="panel-title">
+        <h3>新增柜内账号</h3>
+        <span class="hint">账号与柜号、密钥绑定</span>
+      </div>
+      <form id="addForm">
+        <div class="form-grid">
+          <div class="field">
+            <label for="addCabinetNo">柜号 *</label>
+            <select id="addCabinetNo" required>
+              <option value="">请选择 1—10 号柜</option>
+              <option value="1">1 号柜</option>
+              <option value="2">2 号柜</option>
+              <option value="3">3 号柜</option>
+              <option value="4">4 号柜</option>
+              <option value="5">5 号柜</option>
+              <option value="6">6 号柜</option>
+              <option value="7">7 号柜</option>
+              <option value="8">8 号柜</option>
+              <option value="9">9 号柜</option>
+              <option value="10">10 号柜</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="addSecretKey">柜子密钥 *</label>
+            <input id="addSecretKey" type="text" placeholder="用户查询时使用的密钥" required>
+            <div class="generator-row">
+              <button class="btn btn-light" type="button" id="genTenBtn">随机生成 10 个卡密</button>
+              <button class="btn btn-gray" type="button" id="copySecretBtn">复制</button>
+              <button class="btn btn-gray" type="button" id="fillFirstGenBtn" disabled>填入第一个</button>
+            </div>
+            <div class="generated-list" id="generatedList" hidden></div>
+          </div>
+          <div class="field">
+            <label for="addAccount">账号名称 / 账号值</label>
+            <input id="addAccount" type="text" placeholder="例如：游戏账号、邮箱或编号">
+          </div>
+          <div class="field">
+            <label for="addAccountSecret">账号密码 / 账号密钥</label>
+            <input id="addAccountSecret" type="text" placeholder="可选，建议数据库端加密或受控返回">
+          </div>
+          <div class="field full">
+            <label for="addNote">备注</label>
+            <textarea id="addNote" placeholder="存放说明、物品信息、取件备注等"></textarea>
+          </div>
+        </div>
+        <div class="form-actions">
+          <button class="btn btn-blue" type="submit">保存到柜子</button>
+          <button class="btn btn-gray" type="reset">重置表单</button>
+        </div>
+      </form>
+    </section>
+
+    <section class="panel">
+      <div class="panel-title">
+        <h3>柜内账号列表</h3>
+        <span class="hint">封禁固定为永久封禁</span>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>柜号</th>
+              <th>密钥</th>
+              <th>账号信息</th>
+              <th>状态</th>
+              <th>密钥/查看</th>
+              <th>更新时间</th>
+              <th>操作</th>
+            </tr>
+          </thead>
+          <tbody id="recordsBody">
+            <tr><td colspan="7"><div class="empty">尚未加载数据。配置数据库后点击“刷新”。</div></td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="panel">
+      <div class="panel-title">
+        <h3>查询日志</h3>
+        <div class="row-actions">
+          <button class="btn btn-light" id="loadLogsBtn">加载日志</button>
+          <button class="btn btn-red" id="clearLogsBtn">清空日志</button>
+        </div>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>时间</th>
+              <th>柜号</th>
+              <th>密钥</th>
+              <th>结果</th>
+              <th>来源</th>
+              <th>操作</th>
+            </tr>
+          </thead>
+          <tbody id="logsBody">
+            <tr><td colspan="6"><div class="empty">点击“加载日志”查看。</div></td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+</div>
+
+<div class="modal-mask" id="modalMask">
+  <div class="modal" role="dialog" aria-modal="true">
+    <div class="modal-head">
+      <h3 id="modalTitle">操作</h3>
+      <button class="close-btn" id="closeModalBtn" aria-label="关闭">×</button>
+    </div>
+    <div id="modalContent"></div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+/* =========================================================
+   管理端账号后台 - 已接入 Supabase REST
+   数据请求使用公开密钥；管理员鉴权后续建议改为 Supabase Auth 或服务端校验。
+   ========================================================= */
+var CONFIG = {
+  SUPABASE_URL: 'https://fkerpglcsaiukcxxmvtu.supabase.co',
+  API_BASE: 'https://fkerpglcsaiukcxxmvtu.supabase.co/rest/v1',
+  API_KEY: 'sb_publishable_7lq0AJ448RD1TSE2uWzN5A_7CHbq4Kd',
+  TABLE_NAME: 'cabinet_accounts',
+  LOG_TABLE_NAME: 'cabinet_query_logs',
+  KEY_FIELD: 'secret_key',
+  CABINET_FIELD: 'cabinet_no',
+  STATUS_FIELD: 'status',
+  BAN_UNTIL_FIELD: 'banned_until',
+  BAN_REASON_FIELD: 'ban_reason',
+  DEFAULT_BAN_DURATION: 'permanent', // permanent | 24h | 7d | 30d
+  CABINET_OPTIONS: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10],
+  KEY_USED_FIELD: 'key_used',
+  VIEWED_FIELD: 'user_viewed',
+  KEY_USED_AT_FIELD: 'key_used_at',
+  VIEWED_AT_FIELD: 'viewed_at',
+  REALTIME_POLL_MS: 5000,
+  SESSION_KEY: 'cabinet_admin_session_v1',
+  TIMEOUT_MS: 15000
+};
+
+var state = {
+  records: [],
+  logs: [],
+  keyword: '',
+  admin: null,
+  realtime: true,
+  pollTimer: null,
+  lastSyncAt: null,
+  generatedPasswords: []
+};
+
+var $ = function (id) { return document.getElementById(id); };
+
+function toast(message) {
+  var el = $('toast');
+  el.textContent = message;
+  el.classList.add('show');
+  clearTimeout(toast._timer);
+  toast._timer = setTimeout(function () { el.classList.remove('show'); }, 2400);
+}
+
+function escapeHtml(value) {
+  return String(value == null ? '' : value)
+    .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+}
+
+function formatTime(value) {
+  if (!value) return '—';
+  var d = new Date(value);
+  if (isNaN(d.getTime())) return escapeHtml(value);
+  var pad = function (n) { return String(n).padStart(2, '0'); };
+  return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()) + ' ' + pad(d.getHours()) + ':' + pad(d.getMinutes());
+}
+
+function statusBadge(status, bannedUntil) {
+  var s = String(status || 'unknown');
+  if (s === 'stored') return '<span class="badge badge-stored">存放中</span>';
+  if (s === 'used') return '<span class="badge badge-taken">已作废</span>';
+  if (s === 'taken') return '<span class="badge badge-taken">已取出</span>';
+  if (s === 'banned') {
+    return '<span class="badge badge-banned">已封禁</span>';
+  }
+  return '<span class="badge badge-taken">' + escapeHtml(s) + '</span>';
+}
+
+function boolValue(value) {
+  return value === true || value === 1 || value === 'true';
+}
+
+function usageBadges(record) {
+  var keyUsed = boolValue(record[CONFIG.KEY_USED_FIELD]);
+  var viewed = boolValue(record[CONFIG.VIEWED_FIELD]);
+  return '<div class="status-stack">' +
+    '<span class="mini-badge ' + (keyUsed ? 'mini-used' : 'mini-unused') + '">' + (keyUsed ? '密钥已使用' : '密钥未使用') + '</span>' +
+    '<span class="mini-badge ' + (viewed ? 'mini-viewed' : 'mini-unviewed') + '">' + (viewed ? '用户已查看' : '用户未查看') + '</span>' +
+  '</div>';
+}
+
+function openModal(title, html) {
+  $('modalTitle').textContent = title;
+  $('modalContent').innerHTML = html;
+  $('modalMask').classList.add('show');
+}
+function closeModal() { $('modalMask').classList.remove('show'); }
+
+function showLogin() {
+  $('loginPage').hidden = false;
+  $('adminPage').classList.remove('show');
+}
+function showAdmin() {
+  $('loginPage').hidden = true;
+  $('adminPage').classList.add('show');
+}
+
+function saveSession(session) {
+  try { localStorage.setItem(CONFIG.SESSION_KEY, JSON.stringify(session)); } catch (e) {}
+}
+function getSession() {
+  try { return JSON.parse(localStorage.getItem(CONFIG.SESSION_KEY) || 'null'); } catch (e) { return null; }
+}
+function clearSession() {
+  try { localStorage.removeItem(CONFIG.SESSION_KEY); } catch (e) {}
+}
+function getAccessToken() {
+  var session = getSession();
+  return session && session.access_token ? session.access_token : '';
+}
+function isSessionValid(session) {
+  if (!session || !session.access_token) return false;
+  if (!session.expires_at) return true;
+  return new Date(session.expires_at).getTime() > Date.now() + 30000;
+}
+
+async function supabaseRequest(path, options) {
+  options = options || {};
+  var controller = new AbortController();
+  var timer = setTimeout(function () { controller.abort(); }, CONFIG.TIMEOUT_MS);
+  var accessToken = getAccessToken();
+  var headers = Object.assign({
+    'apikey': CONFIG.API_KEY,
+    'Authorization': 'Bearer ' + (accessToken || CONFIG.API_KEY),
+    'Content-Type': 'application/json',
+    'Accept': 'application/json'
+  }, options.headers || {});
+  try {
+    var res = await fetch(CONFIG.API_BASE + path, Object.assign({}, options, {
+      headers: headers,
+      signal: controller.signal
+    }));
+    var text = await res.text();
+    var data = null;
+    if (text) {
+      try { data = JSON.parse(text); } catch (e) { data = text; }
+    }
+    if (!res.ok) {
+      var message = (data && (data.message || data.error || data.error_description)) || ('HTTP ' + res.status);
+      var err = new Error(message);
+      err.status = res.status;
+      err.data = data;
+      if (res.status === 401 && getAccessToken()) {
+        stopRealtime();
+        clearSession();
+        state.admin = null;
+        showLogin();
+        toast('登录已过期，请重新登录');
+      }
+      throw err;
+    }
+    return data;
+  } catch (err) {
+    if (err.name === 'AbortError') throw new Error('请求超时，请检查网络或 Supabase 地址。');
+    throw err;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+function buildQuery(params) {
+  var parts = [];
+  Object.keys(params || {}).forEach(function (key) {
+    var value = params[key];
+    if (value === undefined || value === null || value === '') return;
+    parts.push(encodeURIComponent(key) + '=' + encodeURIComponent(value));
+  });
+  return parts.length ? '?' + parts.join('&') : '';
+}
+
+async function signInWithPassword(email, password) {
+  var controller = new AbortController();
+  var timer = setTimeout(function () { controller.abort(); }, CONFIG.TIMEOUT_MS);
+  try {
+    var res = await fetch(CONFIG.SUPABASE_URL + '/auth/v1/token?grant_type=password', {
+      method: 'POST',
+      headers: {
+        'apikey': CONFIG.API_KEY,
+        'Content-Type': 'application/json',
+        'Accept': 'application/json'
+      },
+      body: JSON.stringify({ email: email, password: password }),
+      signal: controller.signal
+    });
+    var data = await res.json().catch(function () { return {}; });
+    if (!res.ok) {
+      throw new Error(data.error_description || data.msg || data.message || ('登录失败 HTTP ' + res.status));
+    }
+    return data;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/* 登录：必须通过 Supabase Auth 校验邮箱和密码，成功后才进入后台。 */
+$('loginBtn').addEventListener('click', async function () {
+  var email = $('adminEmail').value.trim();
+  var password = $('adminPassword').value;
+  var err = $('loginError');
+  var btn = $('loginBtn');
+  if (!email || !password) {
+    err.textContent = '请输入管理员邮箱和密码。';
+    err.classList.add('show');
+    return;
+  }
+  if (!CONFIG.SUPABASE_URL || !CONFIG.API_KEY) {
+    err.textContent = '请先在 CONFIG 中填写 Supabase 地址和公开密钥。';
+    err.classList.add('show');
+    return;
+  }
+  btn.disabled = true;
+  btn.textContent = '正在验证账号...';
+  try {
+    var auth = await signInWithPassword(email, password);
+    var session = {
+      access_token: auth.access_token,
+      refresh_token: auth.refresh_token,
+      expires_at: auth.expires_at ? new Date(Date.now() + auth.expires_at * 1000).toISOString() : null,
+      user: auth.user || null,
+      email: email,
+      loggedAt: new Date().toISOString()
+    };
+    saveSession(session);
+    state.admin = session;
+    if (!getAccessToken()) {
+      throw new Error('登录会话保存失败，请检查浏览器本地存储权限。');
+    }
+    err.classList.remove('show');
+    showAdmin();
+    toast('登录成功，正在加载数据');
+    loadRecords().finally(function () {
+      startRealtime();
+    });
+  } catch (e) {
+    err.textContent = '登录失败：' + e.message;
+    err.classList.add('show');
+  } finally {
+    btn.disabled = false;
+    btn.textContent = '登录管理端';
+  }
+});
+
+$('logoutBtn').addEventListener('click', async function () {
+  stopRealtime();
+  var session = getSession();
+  if (session && session.access_token) {
+    try {
+      await fetch(CONFIG.SUPABASE_URL + '/auth/v1/logout', {
+        method: 'POST',
+        headers: {
+          'apikey': CONFIG.API_KEY,
+          'Authorization': 'Bearer ' + session.access_token,
+          'Content-Type': 'application/json'
+        }
+      });
+    } catch (e) {}
+  }
+  clearSession();
+  state.admin = null;
+  state.records = [];
+  state.logs = [];
+  renderRecords();
+  renderLogs();
+  showLogin();
+  toast('已退出登录');
+});
+
+$('closeModalBtn').addEventListener('click', closeModal);
+$('modalMask').addEventListener('click', function (e) {
+  if (e.target === $('modalMask')) closeModal();
+});
+
+/* 搜索：只在点击按钮时执行，不做输入即搜。 */
+$('searchBtn').addEventListener('click', function () {
+  state.keyword = $('searchInput').value.trim().toLowerCase();
+  renderRecords();
+});
+$('clearSearchBtn').addEventListener('click', function () {
+  $('searchInput').value = '';
+  state.keyword = '';
+  renderRecords();
+});
+$('refreshBtn').addEventListener('click', loadRecords);
+$('loadLogsBtn').addEventListener('click', loadLogs);
+$('clearLogsBtn').addEventListener('click', function () {
+  if (!state.logs.length) {
+    toast('当前没有可清空的日志');
+    return;
+  }
+  openConfirmModal('清空全部查询日志', '确认删除全部 ' + state.logs.length + ' 条查询日志吗？此操作只清空日志，不影响柜子账号数据。', async function () {
+    try {
+      await supabaseRequest('/' + CONFIG.LOG_TABLE_NAME + buildQuery({ id: 'neq.0' }), {
+        method: 'DELETE',
+        headers: { 'Prefer': 'return=representation' }
+      });
+      toast('日志已清空');
+      await loadLogs();
+    } catch (err) {
+      toast('清空日志失败：' + err.message);
+    }
+  });
+});
+$('realtimeToggle').addEventListener('change', function () {
+  state.realtime = this.checked;
+  $('realtimeLabel').textContent = state.realtime ? '实时同步已开启' : '实时同步已关闭';
+  if (state.realtime) startRealtime(); else stopRealtime();
+  toast(state.realtime ? '已开启实时同步' : '已关闭实时同步');
+});
+
+function secureRandomInt(max) {
+  var cryptoObj = window.crypto || window.msCrypto;
+  if (cryptoObj && cryptoObj.getRandomValues) {
+    var limit = Math.floor(0x100000000 / max) * max;
+    var buffer = new Uint32Array(1);
+    do {
+      cryptoObj.getRandomValues(buffer);
+    } while (buffer[0] >= limit);
+    return buffer[0] % max;
+  }
+  return Math.floor(Math.random() * max);
+}
+
+function randomPassword(length) {
+  // 卡密只允许字母和数字；去除易混淆字符 0/O、1/l/I。
+  var chars = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789';
+  var result = '';
+  for (var i = 0; i < length; i++) {
+    result += chars[secureRandomInt(chars.length)];
+  }
+  return result;
+}
+
+function copyText(text) {
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    return navigator.clipboard.writeText(text).catch(function () { fallbackCopy(text); });
+  }
+  fallbackCopy(text);
+  return Promise.resolve();
+}
+
+function fallbackCopy(text) {
+  var ta = document.createElement('textarea');
+  ta.value = text;
+  ta.style.position = 'fixed';
+  ta.style.opacity = '0';
+  document.body.appendChild(ta);
+  ta.select();
+  try { document.execCommand('copy'); } catch (e) {}
+  document.body.removeChild(ta);
+}
+
+function renderGeneratedPasswords() {
+  var box = $('generatedList');
+  var fillBtn = $('fillFirstGenBtn');
+  if (!state.generatedPasswords.length) {
+    box.hidden = true;
+    box.innerHTML = '';
+    fillBtn.disabled = true;
+    return;
+  }
+  box.hidden = false;
+  fillBtn.disabled = false;
+  box.innerHTML = state.generatedPasswords.map(function (pwd, index) {
+    return '<div class="generated-item">' +
+      '<code>' + escapeHtml(pwd) + '</code>' +
+      '<button type="button" data-fill-index="' + index + '">填入</button>' +
+    '</div>';
+  }).join('');
+}
+
+var genCooldownTimer = null;
+$('genTenBtn').addEventListener('click', function () {
+  var btn = $('genTenBtn');
+  if (btn.disabled) return;
+
+  // 生成过程中先清空并隐藏结果，全部生成完成后才一次性展示。
+  state.generatedPasswords = [];
+  renderGeneratedPasswords();
+
+  var remain = 3;
+  btn.disabled = true;
+  btn.textContent = '生成中 ' + remain + ' 秒';
+  clearInterval(genCooldownTimer);
+
+  genCooldownTimer = setInterval(function () {
+    remain -= 1;
+    if (remain <= 0) {
+      clearInterval(genCooldownTimer);
+      genCooldownTimer = null;
+
+      for (var i = 0; i < 10; i++) state.generatedPasswords.push(randomPassword(10));
+      renderGeneratedPasswords();
+      toast('已生成 10 个 10 位字母数字卡密');
+
+      btn.disabled = false;
+      btn.textContent = '随机生成 10 个高难度卡密';
+    } else {
+      btn.textContent = '生成中 ' + remain + ' 秒';
+    }
+  }, 1000);
+});
+
+$('copySecretBtn').addEventListener('click', function () {
+  var secret = $('addSecretKey').value.trim();
+  if (!secret) {
+    toast('密钥输入框为空');
+    return;
+  }
+  copyText(secret).then(function () {
+    toast('密钥已复制');
+  });
+});
+
+$('fillFirstGenBtn').addEventListener('click', function () {
+  if (!state.generatedPasswords.length) return;
+  $('addSecretKey').value = state.generatedPasswords[0];
+  toast('已填入第一个密码');
+});
+
+$('generatedList').addEventListener('click', function (e) {
+  var btn = e.target.closest('button[data-fill-index]');
+  if (!btn) return;
+  var index = Number(btn.getAttribute('data-fill-index'));
+  var pwd = state.generatedPasswords[index];
+  if (!pwd) return;
+  $('addSecretKey').value = pwd;
+  $('addSecretKey').focus();
+  toast('已填入第 ' + (index + 1) + ' 个卡密');
+});
+
+$('addForm').addEventListener('submit', async function (e) {
+  e.preventDefault();
+  var btn = e.target.querySelector('button[type="submit"]');
+  var payload = {
+    cabinet_no: String($('addCabinetNo').value),
+    secret_key: $('addSecretKey').value.trim(),
+    account: $('addAccount').value.trim(),
+    account_secret: $('addAccountSecret').value.trim(),
+    note: $('addNote').value.trim(),
+    status: 'stored',
+    key_used: false,
+    user_viewed: false
+  };
+  if (!payload.cabinet_no || !payload.secret_key) {
+    toast('柜号和柜子密钥不能为空');
+    return;
+  }
+  if (!getAccessToken()) {
+    toast('登录状态已丢失，请退出后重新登录');
+    showLogin();
+    return;
+  }
+  btn.disabled = true;
+  btn.textContent = '保存中...';
+  try {
+    await supabaseRequest('/' + CONFIG.TABLE_NAME, {
+      method: 'POST',
+      headers: { 'Prefer': 'return=representation' },
+      body: JSON.stringify(payload)
+    });
+    toast('已保存到柜子数据库');
+    e.target.reset();
+    state.generatedPasswords = [];
+    renderGeneratedPasswords();
+    await loadRecords({ silent: true });
+  } catch (err) {
+    var roleHint = getAccessToken() ? '当前为登录用户请求' : '当前为匿名请求';
+    toast('保存失败：' + err.message + '（' + roleHint + '）');
+  } finally {
+    btn.disabled = false;
+    btn.textContent = '保存到柜子';
+  }
+});
+
+function filteredRecords() {
+  if (!state.keyword) return state.records;
+  return state.records.filter(function (r) {
+    var hay = [
+      r.cabinet_no, r.secret_key, r.account, r.account_secret, r.note, r.status,
+      r.ban_reason, r.banned_until
+    ].join(' ').toLowerCase();
+    return hay.indexOf(state.keyword) !== -1;
+  });
+}
+
+function renderStats() {
+  $('statTotal').textContent = state.records.length;
+  $('statStored').textContent = state.records.filter(function (r) { return r.status === 'stored'; }).length;
+  $('statBanned').textContent = state.records.filter(function (r) { return r.status === 'banned'; }).length;
+  $('statLogs').textContent = state.logs.length;
+}
+
+function renderRecords() {
+  renderStats();
+  var rows = filteredRecords();
+  var body = $('recordsBody');
+  if (!rows.length) {
+    body.innerHTML = '<tr><td colspan="7"><div class="empty">' + (state.records.length ? '没有符合搜索条件的记录。' : '暂无数据，配置数据库后点击刷新。') + '</div></td></tr>';
+    return;
+  }
+  body.innerHTML = rows.map(function (r) {
+    var id = escapeHtml(r.id);
+    var cabinet = escapeHtml(r.cabinet_no || '—');
+    var key = escapeHtml(r.secret_key || '—');
+    var account = escapeHtml(r.account || '未填写');
+    var secret = r.account_secret ? '账号密钥：' + escapeHtml(r.account_secret) : '';
+    var note = r.note ? '备注：' + escapeHtml(r.note) : '';
+    var ban = r.ban_reason ? '封禁原因：' + escapeHtml(r.ban_reason) : '';
+    var updated = formatTime(r.updated_at || r.created_at);
+    return '<tr>' +
+      '<td><div class="cell-main">' + cabinet + '</div></td>' +
+      '<td><div class="cell-main">' + key + '</div></td>' +
+      '<td><div class="cell-main">' + account + '</div><div class="cell-sub">' + secret + '</div><div class="cell-sub">' + note + '</div><div class="cell-sub">' + ban + '</div></td>' +
+      '<td>' + statusBadge(r.status, r.banned_until) + '</td>' +
+      '<td>' + usageBadges(r) + '</td>' +
+      '<td>' + updated + '</td>' +
+      '<td><div class="row-actions">' +
+        '<button class="btn btn-blue" data-action="ban" data-id="' + id + '">封禁</button>' +
+        '<button class="btn btn-green" data-action="unban" data-id="' + id + '">' + (r.status === 'used' ? '重新启用' : '解封') + '</button>' +
+        '<button class="btn btn-amber" data-action="take" data-id="' + id + '">取出</button>' +
+        '<button class="btn btn-light" data-action="edit" data-id="' + id + '">编辑</button>' +
+        '<button class="btn btn-red" data-action="delete" data-id="' + id + '">删除</button>' +
+      '</div></td>' +
+    '</tr>';
+  }).join('');
+}
+
+function renderLogs() {
+  var body = $('logsBody');
+  if (!state.logs.length) {
+    body.innerHTML = '<tr><td colspan="6"><div class="empty">暂无日志。</div></td></tr>';
+    return;
+  }
+  body.innerHTML = state.logs.map(function (log) {
+    return '<tr>' +
+      '<td>' + formatTime(log.created_at) + '</td>' +
+      '<td>' + escapeHtml(log.cabinet_no || '—') + '</td>' +
+      '<td>' + escapeHtml(log.secret_key || '—') + '</td>' +
+      '<td>' + escapeHtml(log.result || log.status || '—') + '</td>' +
+      '<td>' + escapeHtml(log.source || log.user_agent || '—') + '</td>' +
+      '<td><div class="row-actions"><button class="btn btn-red" data-log-action="delete" data-id="' + escapeHtml(log.id) + '">删除</button></div></td>' +
+    '</tr>';
+  }).join('');
+}
+
+async function loadRecords(options) {
+  options = options || {};
+  if (!CONFIG.API_BASE || !CONFIG.API_KEY) {
+    state.records = [];
+    renderRecords();
+    if (!options.silent) toast('未配置数据库接口，当前显示空列表');
+    return;
+  }
+  try {
+    var data = await supabaseRequest('/' + CONFIG.TABLE_NAME + buildQuery({
+      select: '*',
+      order: 'updated_at.desc',
+      limit: 500
+    }));
+    state.records = Array.isArray(data) ? data : [];
+    state.lastSyncAt = new Date().toISOString();
+    renderRecords();
+    if (!options.silent) toast('已刷新，共 ' + state.records.length + ' 条记录');
+  } catch (err) {
+    state.records = [];
+    renderRecords();
+    var detail = err && err.status ? '（HTTP ' + err.status + '）' : '';
+    if (!options.silent) toast('加载失败：' + (err.message || '未知错误') + detail);
+  }
+}
+
+function startRealtime() {
+  stopRealtime();
+  if (!state.realtime) return;
+  // 正式接入 Supabase 后优先使用 channel('cabinet_accounts').on('postgres_changes', ...)。
+  // 当前模板使用定时静默刷新作为占位，避免页面在未配置接口时反复弹提示。
+  state.pollTimer = setInterval(function () {
+    if (state.admin) loadRecords({ silent: true });
+  }, CONFIG.REALTIME_POLL_MS);
+}
+
+function stopRealtime() {
+  if (state.pollTimer) {
+    clearInterval(state.pollTimer);
+    state.pollTimer = null;
+  }
+}
+
+async function loadLogs() {
+  if (!CONFIG.API_BASE || !CONFIG.API_KEY) {
+    state.logs = [];
+    renderLogs();
+    toast('未配置日志表接口');
+    return;
+  }
+  try {
+    var data = await supabaseRequest('/' + CONFIG.LOG_TABLE_NAME + buildQuery({
+      select: '*',
+      order: 'created_at.desc',
+      limit: 200
+    }));
+    state.logs = Array.isArray(data) ? data : [];
+    renderLogs();
+    renderStats();
+    toast('已加载 ' + state.logs.length + ' 条日志');
+  } catch (err) {
+    state.logs = [];
+    renderLogs();
+    renderStats();
+    toast('日志加载失败：' + err.message);
+  }
+}
+
+$('logsBody').addEventListener('click', function (e) {
+  var btn = e.target.closest('button[data-log-action="delete"]');
+  if (!btn) return;
+  var id = btn.getAttribute('data-id');
+  openConfirmModal('删除查询日志', '确认删除这条查询日志吗？此操作只删除日志，不影响柜子账号数据。', async function () {
+    try {
+      await supabaseRequest('/' + CONFIG.LOG_TABLE_NAME + buildQuery({ id: 'eq.' + id }), {
+        method: 'DELETE',
+        headers: { 'Prefer': 'return=representation' }
+      });
+      toast('日志已删除');
+      await loadLogs();
+    } catch (err) {
+      toast('日志删除失败：' + err.message);
+    }
+  });
+});
+
+$('recordsBody').addEventListener('click', function (e) {
+  var btn = e.target.closest('button[data-action]');
+  if (!btn) return;
+  var id = btn.getAttribute('data-id');
+  var action = btn.getAttribute('data-action');
+  var record = state.records.find(function (r) { return String(r.id) === String(id); });
+  if (!record) return;
+
+  if (action === 'ban') openBanModal(record);
+  if (action === 'unban') openConfirmModal(record.status === 'used' ? '重新启用密钥' : '解封密钥', record.status === 'used' ? '确认重新启用柜号 ' + record.cabinet_no + ' 的密钥吗？启用后可再次查询。' : '确认解封柜号 ' + record.cabinet_no + ' 的密钥吗？', async function () {
+    try {
+      await supabaseRequest('/' + CONFIG.TABLE_NAME + buildQuery({ id: 'eq.' + id }), {
+        method: 'PATCH',
+        headers: { 'Prefer': 'return=representation' },
+        body: JSON.stringify({
+          status: 'stored',
+          banned_until: null,
+          ban_reason: null,
+          key_used: false,
+          key_used_at: null,
+          user_viewed: false,
+          viewed_at: null
+        })
+      });
+      toast(record.status === 'used' ? '已重新启用' : '已解封');
+      await loadRecords({ silent: true });
+    } catch (err) { toast('操作失败：' + err.message); }
+  });
+  if (action === 'take') openConfirmModal('标记为已取出', '确认将柜号 ' + record.cabinet_no + ' 的账号标记为已取出吗？', async function () {
+    try {
+      await supabaseRequest('/' + CONFIG.TABLE_NAME + buildQuery({ id: 'eq.' + id }), {
+        method: 'PATCH',
+        headers: { 'Prefer': 'return=representation' },
+        body: JSON.stringify({ status: 'taken' })
+      });
+      toast('已标记为取出');
+      await loadRecords({ silent: true });
+    } catch (err) { toast('取出失败：' + err.message); }
+  });
+  if (action === 'delete') openConfirmModal('删除记录', '确认删除柜号 ' + record.cabinet_no + ' 的记录吗？此操作需要二次确认。', async function () {
+    try {
+      await supabaseRequest('/' + CONFIG.TABLE_NAME + buildQuery({ id: 'eq.' + id }), {
+        method: 'DELETE',
+        headers: { 'Prefer': 'return=representation' }
+      });
+      toast('已删除');
+      await loadRecords({ silent: true });
+    } catch (err) { toast('删除失败：' + err.message); }
+  });
+  if (action === 'edit') openEditModal(record);
+});
+
+$('logoutBtn').addEventListener('click', stopRealtime);
+
+function openBanModal(record) {
+  var html =
+    '<div class="danger-note">封禁后，用户端使用该密钥和对应柜号查询时会被拒绝。当前固定为永久封禁。</div>' +
+    '<div class="field"><label>封禁原因 / 备注</label><textarea id="banReason" placeholder="例如：异常查询、密钥泄露、管理员手动封禁"></textarea></div>' +
+    '<div class="form-actions"><button class="btn btn-red" id="confirmBanBtn">确认永久封禁</button><button class="btn btn-gray" id="cancelBanBtn">取消</button></div>';
+  openModal('封禁密钥', html);
+  $('cancelBanBtn').addEventListener('click', closeModal);
+  $('confirmBanBtn').addEventListener('click', async function () {
+    var reason = $('banReason').value.trim();
+    var btn = $('confirmBanBtn');
+    btn.disabled = true;
+    btn.textContent = '封禁中...';
+    try {
+      await supabaseRequest('/' + CONFIG.TABLE_NAME + buildQuery({ id: 'eq.' + record.id }), {
+        method: 'PATCH',
+        headers: { 'Prefer': 'return=representation' },
+        body: JSON.stringify({
+          status: 'banned',
+          banned_until: null,
+          ban_reason: reason
+        })
+      });
+      closeModal();
+      toast('已永久封禁');
+      await loadRecords({ silent: true });
+    } catch (err) {
+      toast('封禁失败：' + err.message);
+      btn.disabled = false;
+      btn.textContent = '确认永久封禁';
+    }
+  });
+}
+
+function openConfirmModal(title, text, onConfirm) {
+  openModal(title, '<div class="danger-note">' + escapeHtml(text) + '</div><div class="form-actions"><button class="btn btn-blue" id="confirmOkBtn">确认</button><button class="btn btn-gray" id="confirmCancelBtn">取消</button></div>');
+  $('confirmCancelBtn').addEventListener('click', closeModal);
+  $('confirmOkBtn').addEventListener('click', function () {
+    closeModal();
+    onConfirm();
+  });
+}
+
+function cabinetOptionsHtml(selected) {
+  var selectedValue = String(selected || '');
+  var html = '<option value="">请选择柜号</option>';
+  CONFIG.CABINET_OPTIONS.forEach(function (no) {
+    html += '<option value="' + no + '"' + (String(no) === selectedValue ? ' selected' : '') + '>' + no + ' 号柜</option>';
+  });
+  return html;
+}
+
+function openEditModal(record) {
+  var html =
+    '<div class="form-grid">' +
+      '<div class="field"><label>柜号</label><select id="editCabinetNo">' + cabinetOptionsHtml(record.cabinet_no) + '</select></div>' +
+      '<div class="field"><label>密钥</label><input id="editSecretKey" value="' + escapeHtml(record.secret_key || '') + '"></div>' +
+      '<div class="field"><label>账号</label><input id="editAccount" value="' + escapeHtml(record.account || '') + '"></div>' +
+      '<div class="field"><label>账号密钥</label><input id="editAccountSecret" value="' + escapeHtml(record.account_secret || '') + '"></div>' +
+      '<div class="field full"><label>备注</label><textarea id="editNote">' + escapeHtml(record.note || '') + '</textarea></div>' +
+    '</div>' +
+    '<div class="form-actions"><button class="btn btn-blue" id="saveEditBtn">保存修改</button><button class="btn btn-gray" id="cancelEditBtn">取消</button></div>';
+  openModal('编辑柜内账号', html);
+  $('cancelEditBtn').addEventListener('click', closeModal);
+  $('saveEditBtn').addEventListener('click', async function () {
+    var payload = {
+      cabinet_no: String($('editCabinetNo').value),
+      secret_key: $('editSecretKey').value.trim(),
+      account: $('editAccount').value.trim(),
+      account_secret: $('editAccountSecret').value.trim(),
+      note: $('editNote').value.trim()
+    };
+    if (!payload.cabinet_no || !payload.secret_key) {
+      toast('柜号和密钥不能为空');
+      return;
+    }
+    var btn = $('saveEditBtn');
+    btn.disabled = true;
+    btn.textContent = '保存中...';
+    try {
+      await supabaseRequest('/' + CONFIG.TABLE_NAME + buildQuery({ id: 'eq.' + record.id }), {
+        method: 'PATCH',
+        headers: { 'Prefer': 'return=representation' },
+        body: JSON.stringify(payload)
+      });
+      closeModal();
+      toast('修改已保存');
+      await loadRecords({ silent: true });
+    } catch (err) {
+      toast('保存失败：' + err.message);
+      btn.disabled = false;
+      btn.textContent = '保存修改';
+    }
+  });
+}
+
+/* 初始化：只恢复未过期的 Supabase Auth 会话；过期或无效则回到登录页。 */
+(function init() {
+  var session = getSession();
+  if (isSessionValid(session)) {
+    state.admin = session;
+    showAdmin();
+    loadRecords({ silent: true });
+    startRealtime();
+  } else {
+    clearSession();
+    showLogin();
+  }
+})();
+</script>
+</body>
+</html>

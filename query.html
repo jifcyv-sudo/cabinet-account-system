@@ -1,0 +1,844 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>账号查询</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg: #eef2f7;
+      --card: #ffffff;
+      --text: #172033;
+      --muted: #667085;
+      --line: #e4e7ec;
+      --primary: #2563eb;
+      --primary-dark: #1d4ed8;
+      --success: #067647;
+      --success-bg: #ecfdf3;
+      --error: #b42318;
+      --error-bg: #fef3f2;
+      --warning: #b54708;
+      --warning-bg: #fffaeb;
+      --radius: 18px;
+      --shadow: 0 18px 45px rgba(16, 24, 40, .12);
+    }
+
+    body {
+      min-height: 100vh;
+      font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+      background:
+        radial-gradient(circle at 12% 0%, rgba(37, 99, 235, .16), transparent 34%),
+        radial-gradient(circle at 92% 8%, rgba(14, 165, 233, .13), transparent 30%),
+        var(--bg);
+      color: var(--text);
+      padding: 28px 16px 48px;
+    }
+
+    .page { width: 100%; max-width: 540px; margin: 0 auto; }
+
+    .hero { text-align: center; margin-bottom: 22px; }
+
+    .hero-icon {
+      width: 64px;
+      height: 64px;
+      margin: 0 auto 14px;
+      border-radius: 20px;
+      display: grid;
+      place-items: center;
+      background: linear-gradient(135deg, #2563eb, #0ea5e9);
+      box-shadow: 0 14px 30px rgba(37, 99, 235, .28);
+    }
+
+    .hero-icon svg { width: 32px; height: 32px; stroke: #fff; }
+
+    h1 { font-size: 26px; line-height: 1.25; letter-spacing: .5px; margin-bottom: 8px; }
+
+    .subtitle { color: var(--muted); font-size: 14.5px; line-height: 1.65; }
+
+    .card {
+      background: var(--card);
+      border: 1px solid rgba(228, 231, 236, .9);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      padding: 22px;
+    }
+
+    .field { margin-bottom: 17px; }
+
+    .field-label {
+      display: block;
+      font-size: 15px;
+      font-weight: 700;
+      margin-bottom: 10px;
+    }
+
+    .input-wrap { position: relative; }
+
+    .input-wrap svg {
+      position: absolute;
+      left: 14px;
+      top: 50%;
+      transform: translateY(-50%);
+      width: 19px;
+      height: 19px;
+      stroke: #98a2b3;
+      pointer-events: none;
+    }
+
+    input, select {
+      width: 100%;
+      height: 50px;
+      border: 1px solid var(--line);
+      border-radius: 13px;
+      padding: 0 14px 0 43px;
+      font-size: 15px;
+      color: var(--text);
+      background: #fbfcfe;
+      outline: none;
+      font-family: inherit;
+      transition: border-color .15s ease, box-shadow .15s ease, background .15s ease;
+    }
+
+    select {
+      appearance: none;
+      -webkit-appearance: none;
+      padding-right: 42px;
+      cursor: pointer;
+    }
+
+    select + .select-arrow {
+      position: absolute;
+      right: 14px;
+      top: 50%;
+      transform: translateY(-50%);
+      width: 18px;
+      height: 18px;
+      stroke: #98a2b3;
+      pointer-events: none;
+    }
+
+    input:focus, select:focus {
+      border-color: var(--primary);
+      background: #fff;
+      box-shadow: 0 0 0 4px rgba(37, 99, 235, .12);
+    }
+
+    input.invalid, select.invalid {
+      border-color: #f04438;
+      box-shadow: 0 0 0 4px rgba(240, 68, 56, .10);
+    }
+
+    .hint { margin-top: 9px; font-size: 12.5px; color: var(--muted); line-height: 1.55; }
+
+    .actions { display: flex; gap: 10px; margin-top: 20px; }
+
+    button {
+      font-family: inherit;
+      cursor: pointer;
+      border: none;
+      transition: transform .12s ease, background .15s ease, opacity .15s ease;
+    }
+
+    button:active { transform: scale(.985); }
+
+    .primary-btn {
+      flex: 1;
+      height: 48px;
+      border-radius: 13px;
+      background: var(--primary);
+      color: #fff;
+      font-size: 16px;
+      font-weight: 700;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 9px;
+    }
+
+    .primary-btn:hover { background: var(--primary-dark); }
+    .primary-btn:disabled { opacity: .68; cursor: not-allowed; }
+
+    .ghost-btn {
+      height: 48px;
+      padding: 0 16px;
+      border-radius: 13px;
+      background: #f2f4f7;
+      color: #344054;
+      font-size: 15px;
+      font-weight: 650;
+    }
+
+    .ghost-btn:hover { background: #e4e7ec; }
+
+    .spinner {
+      width: 17px;
+      height: 17px;
+      border: 2px solid rgba(255, 255, 255, .38);
+      border-top-color: #fff;
+      border-radius: 50%;
+      animation: spin .75s linear infinite;
+    }
+
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    .message {
+      margin-top: 16px;
+      padding: 13px 14px;
+      border-radius: 13px;
+      font-size: 14px;
+      line-height: 1.6;
+      display: none;
+    }
+
+    .message.show { display: block; }
+    .message.error { background: var(--error-bg); color: var(--error); border: 1px solid #fecdca; }
+    .message.success { background: var(--success-bg); color: var(--success); border: 1px solid #abefc6; }
+    .message.info { background: var(--warning-bg); color: var(--warning); border: 1px solid #fedf89; }
+
+    .result { margin-top: 18px; display: none; }
+    .result.show { display: block; }
+
+    .result-head {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 13px;
+    }
+
+    .result-title { font-size: 17px; font-weight: 800; padding-top: 4px; }
+
+    .status-badges {
+      flex: none;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+      gap: 6px;
+      max-width: 260px;
+    }
+
+    .badge {
+      flex: none;
+      padding: 5px 10px;
+      border-radius: 999px;
+      background: var(--success-bg);
+      color: var(--success);
+      font-size: 12.5px;
+      font-weight: 700;
+      white-space: nowrap;
+    }
+
+    .badge.used { background: #fff7ed; color: #c2410c; }
+    .badge.unused { background: #f0fdf4; color: #15803d; }
+    .badge.viewed { background: #eff6ff; color: #1d4ed8; }
+    .badge.unviewed { background: #f8fafc; color: #64748b; border: 1px solid #e2e8f0; }
+
+    .data-list {
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      overflow: hidden;
+    }
+
+    .data-row {
+      display: grid;
+      grid-template-columns: 92px 1fr;
+      gap: 12px;
+      padding: 13px 14px;
+      border-bottom: 1px solid var(--line);
+      font-size: 14px;
+      line-height: 1.55;
+    }
+
+    .data-row:last-child { border-bottom: none; }
+    .data-key { color: var(--muted); font-weight: 650; }
+    .data-value { color: var(--text); word-break: break-word; white-space: pre-wrap; }
+    .copy-inline-btn {
+      margin-top: 7px;
+      min-height: 30px;
+      padding: 0 12px;
+      border-radius: 8px;
+      border: 1px solid #bfdbfe;
+      background: #eff6ff;
+      color: #1d4ed8;
+      font-size: 12.5px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .footer-note {
+      margin-top: 18px;
+      text-align: center;
+      color: #98a2b3;
+      font-size: 12.5px;
+      line-height: 1.6;
+    }
+
+    @media (max-width: 380px) {
+      body { padding: 20px 12px 36px; }
+      .card { padding: 18px; }
+      h1 { font-size: 23px; }
+      .data-row { grid-template-columns: 82px 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <main class="page">
+    <section class="hero">
+      <div class="hero-icon" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="3" y="3" width="18" height="18" rx="2"></rect>
+          <path d="M3 9h18"></path>
+          <path d="M12 3v18"></path>
+          <path d="M9 14h.01M15 14h.01"></path>
+        </svg>
+      </div>
+      <h1>账号查询</h1>
+      <p class="subtitle">请输入柜子密钥，并选择对应柜号。系统只会返回该密钥与柜号匹配的账号数据。</p>
+    </section>
+
+    <section class="card">
+      <form id="queryForm" novalidate>
+        <div class="field">
+          <label class="field-label" for="secretKey">柜子密钥</label>
+          <div class="input-wrap">
+            <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M21 2l-2 2m-7.61 7.61a5.5 5.5 0 1 1-7.778 7.778 5.5 5.5 0 0 1 7.777-7.777zm0 0L15.5 7.5m0 0l3 3L22 7l-3-3m-3.5 3.5L19 4"></path>
+            </svg>
+            <input id="secretKey" type="text" autocomplete="off" spellcheck="false" placeholder="请输入柜子密钥">
+          </div>
+          <p class="hint">密钥由管理员发放，请勿公开分享。</p>
+        </div>
+
+        <div class="field">
+          <label class="field-label" for="cabinetNo">柜号</label>
+          <div class="input-wrap">
+            <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <rect x="3" y="3" width="18" height="18" rx="2"></rect>
+              <path d="M3 9h18"></path>
+              <path d="M12 3v18"></path>
+            </svg>
+            <select id="cabinetNo">
+              <option value="">请选择柜号</option>
+            </select>
+            <svg class="select-arrow" viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="m6 9 6 6 6-6"></path>
+            </svg>
+          </div>
+          <p class="hint">柜号固定为 1—10 号，必须与密钥同时匹配。</p>
+        </div>
+
+        <div class="actions">
+          <button type="submit" class="primary-btn" id="queryBtn">
+            <span class="spinner" id="loadingSpinner" hidden></span>
+            <span id="queryBtnText">查询柜内账号</span>
+          </button>
+          <button type="button" class="ghost-btn" id="clearBtn">清空</button>
+        </div>
+      </form>
+
+      <div class="message" id="messageBox" role="status" aria-live="polite"></div>
+
+      <section class="result" id="resultBox" aria-live="polite">
+        <div class="result-head">
+          <div class="result-title">查询结果</div>
+          <div class="status-badges" id="statusBadges">
+            <span class="badge unused" id="keyUseBadge">密钥未使用</span>
+            <span class="badge unviewed" id="viewBadge">用户未查看</span>
+          </div>
+        </div>
+        <div class="data-list" id="dataList"></div>
+      </section>
+    </section>
+
+    <p id="versionText" class="footer-note">柜子查询端加载中…</p>
+  </main>
+
+  <script>
+    (function () {
+      'use strict';
+
+      // ===== 配置区：接入数据库时只改这里 =====
+      var CONFIG = {
+        // Supabase REST API 基础地址
+        API_BASE: 'https://fkerpglcsaiukcxxmvtu.supabase.co/rest/v1',
+        API_KEY: 'sb_publishable_7lq0AJ448RD1TSE2uWzN5A_7CHbq4Kd',
+        TABLE_NAME: 'cabinet_accounts',
+        LOG_TABLE_NAME: 'cabinet_query_logs',
+        KEY_FIELD: 'secret_key',
+        CABINET_FIELD: 'cabinet_no',
+        STATUS_FIELD: 'status',
+        ACTIVE_STATUS: 'stored',
+        // 固定柜号列表：1—10 号柜
+        CABINET_OPTIONS: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10],
+        // 柜号只允许下拉选择，不允许手动输入
+        ALLOW_MANUAL_CABINET: false,
+        // 状态字段：密钥使用状态与用户查看状态
+        KEY_USED_FIELD: 'key_used',
+        VIEWED_FIELD: 'user_viewed',
+        VIEWED_AT_FIELD: 'viewed_at',
+        KEY_USED_AT_FIELD: 'key_used_at',
+        // 查询成功后是否自动上报“用户已查看”。正式环境建议由受控 RPC 完成。
+        MARK_VIEWED_ON_SUCCESS: true,
+        // 展示字段；留空则展示返回对象中的全部字段
+        SELECT_FIELDS: [],
+        SHOW_RAW_JSON: true,
+        SAVE_LAST_KEY: false,
+        STORAGE_KEY: 'cabinet_query_last_key_v1',
+        VERSION: 'v1.2-20261222-rpc-post',
+        TIMEOUT_MS: 15000
+      };
+
+      var form = document.getElementById('queryForm');
+      var keyInput = document.getElementById('secretKey');
+      var cabinetSelect = document.getElementById('cabinetNo');
+      var queryBtn = document.getElementById('queryBtn');
+      var queryBtnText = document.getElementById('queryBtnText');
+      var loadingSpinner = document.getElementById('loadingSpinner');
+      var clearBtn = document.getElementById('clearBtn');
+      var messageBox = document.getElementById('messageBox');
+      var resultBox = document.getElementById('resultBox');
+      var dataList = document.getElementById('dataList');
+      var keyUseBadge = document.getElementById('keyUseBadge');
+      var viewBadge = document.getElementById('viewBadge');
+
+      function escapeHtml(value) {
+        return String(value == null ? '' : value)
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;')
+          .replace(/'/g, '&#39;');
+      }
+
+      function showMessage(type, text) {
+        messageBox.className = 'message show ' + type;
+        messageBox.textContent = text;
+      }
+
+      function hideMessage() {
+        messageBox.className = 'message';
+        messageBox.textContent = '';
+      }
+
+      function setLoading(isLoading) {
+        queryBtn.disabled = isLoading;
+        loadingSpinner.hidden = !isLoading;
+        queryBtnText.textContent = isLoading ? '查询中…' : '查询柜内账号';
+      }
+
+      function hideResult() {
+        resultBox.classList.remove('show');
+        dataList.innerHTML = '';
+      }
+
+      function formatValue(value) {
+        if (value === null || value === undefined || value === '') return '—';
+        if (typeof value === 'object') return JSON.stringify(value, null, 2);
+        return String(value);
+      }
+
+      function formatTime(value) {
+        if (!value) return '—';
+        var d = new Date(value);
+        if (isNaN(d.getTime())) return String(value);
+        var pad = function (n) { return String(n).padStart(2, '0'); };
+        return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()) +
+          ' ' + pad(d.getHours()) + ':' + pad(d.getMinutes());
+      }
+
+      function renderCabinetOptions() {
+        var current = cabinetSelect.value;
+        cabinetSelect.innerHTML = '<option value="">请选择柜号</option>';
+
+        CONFIG.CABINET_OPTIONS.forEach(function (no) {
+          var option = document.createElement('option');
+          option.value = String(no);
+          option.textContent = String(no) + ' 号柜';
+          cabinetSelect.appendChild(option);
+        });
+
+        if (current && CONFIG.CABINET_OPTIONS.map(String).indexOf(current) !== -1) {
+          cabinetSelect.value = current;
+        }
+      }
+
+      function getCabinetValue() {
+        return cabinetSelect.value.trim();
+      }
+
+      function renderStatusBadges(record) {
+        var keyUsed = record[CONFIG.KEY_USED_FIELD] === true || record[CONFIG.KEY_USED_FIELD] === 1 || record[CONFIG.KEY_USED_FIELD] === 'true';
+        var viewed = record[CONFIG.VIEWED_FIELD] === true || record[CONFIG.VIEWED_FIELD] === 1 || record[CONFIG.VIEWED_FIELD] === 'true';
+
+        keyUseBadge.textContent = keyUsed ? '密钥已使用' : '密钥未使用';
+        keyUseBadge.className = 'badge ' + (keyUsed ? 'used' : 'unused');
+
+        viewBadge.textContent = viewed ? '用户已查看' : '用户未查看';
+        viewBadge.className = 'badge ' + (viewed ? 'viewed' : 'unviewed');
+      }
+
+      var FIELD_LABELS = {
+        cabinet_no: '柜号',
+        secret_key: '柜子密钥',
+        account: '账号',
+        account_secret: '账号密码',
+        note: '备注',
+        status: '状态',
+        key_used: '密钥是否使用',
+        key_used_at: '密钥使用时间',
+        user_viewed: '用户是否查看',
+        viewed_at: '查看时间',
+        banned_until: '封禁截止时间',
+        ban_reason: '封禁原因',
+        created_at: '创建时间',
+        updated_at: '更新时间'
+      };
+
+      var DISPLAY_FIELDS = [
+        'cabinet_no',
+        'secret_key',
+        'account',
+        'account_secret',
+        'note',
+        'status'
+      ];
+
+      function displayValue(key, value) {
+        if (value === null || value === undefined || value === '') return '—';
+        if (key === 'status') {
+          var map = { stored: '存放中', used: '已作废', taken: '已取出', banned: '已封禁' };
+          return map[value] || String(value);
+        }
+        if (key === 'key_used' || key === 'user_viewed') {
+          return value === true || value === 1 || value === 'true' ? '是' : '否';
+        }
+        if (key.indexOf('_at') !== -1) return formatTime(value);
+        return formatValue(value);
+      }
+
+      function copyValue(text, button) {
+        if (!text) return;
+        var done = function () {
+          var old = button.textContent;
+          button.textContent = '已复制';
+          setTimeout(function () { button.textContent = old; }, 1200);
+        };
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(text).then(done).catch(function () { fallbackCopy(text); done(); });
+        } else {
+          fallbackCopy(text);
+          done();
+        }
+      }
+
+      function fallbackCopy(text) {
+        var ta = document.createElement('textarea');
+        ta.value = text;
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        try { document.execCommand('copy'); } catch (e) {}
+        document.body.removeChild(ta);
+      }
+
+      function renderResult(record) {
+        hideMessage();
+        dataList.innerHTML = '';
+        renderStatusBadges(record);
+
+        var keys = CONFIG.SELECT_FIELDS.length
+          ? CONFIG.SELECT_FIELDS.slice()
+          : DISPLAY_FIELDS.filter(function (key) { return record && record[key] !== undefined; });
+
+        keys.forEach(function (key) {
+          var row = document.createElement('div');
+          row.className = 'data-row';
+
+          var label = document.createElement('div');
+          label.className = 'data-key';
+          label.textContent = FIELD_LABELS[key] || key;
+
+          var valueWrap = document.createElement('div');
+          valueWrap.className = 'data-value';
+
+          var value = document.createElement('div');
+          value.textContent = displayValue(key, record[key]);
+          valueWrap.appendChild(value);
+
+          if (['account', 'account_secret'].indexOf(key) !== -1 && record[key]) {
+            var copyBtn = document.createElement('button');
+            copyBtn.type = 'button';
+            copyBtn.className = 'copy-inline-btn';
+            copyBtn.textContent = '复制';
+            copyBtn.addEventListener('click', function () {
+              copyValue(String(record[key]), copyBtn);
+            });
+            valueWrap.appendChild(copyBtn);
+          }
+
+          row.appendChild(label);
+          row.appendChild(valueWrap);
+          dataList.appendChild(row);
+        });
+
+        resultBox.classList.add('show');
+      }
+
+      function buildQueryUrl() {
+        return CONFIG.API_BASE.replace(/\/+$/, '') + '/rpc/query_cabinet_account';
+      }
+
+      function buildQueryBody(key, cabinetNo) {
+        return JSON.stringify({
+          p_secret_key: key,
+          p_cabinet_no: cabinetNo
+        });
+      }
+
+      function isBanActive(record) {
+        if (record[CONFIG.STATUS_FIELD] !== 'banned') return false;
+        var until = record.banned_until;
+        if (!until) return true;
+        var time = new Date(until).getTime();
+        return !isNaN(time) && time > Date.now();
+      }
+
+      function statusMessage(record) {
+        var status = record[CONFIG.STATUS_FIELD];
+        var keyUsed = record[CONFIG.KEY_USED_FIELD] === true || record[CONFIG.KEY_USED_FIELD] === 1 || record[CONFIG.KEY_USED_FIELD] === 'true';
+        if (status === 'used' || (status === 'stored' && keyUsed)) {
+          return { type: 'error', text: '该密钥已使用并作废，不能再次查询。' };
+        }
+        if (status === 'banned') {
+          if (isBanActive(record)) {
+            var reason = record.ban_reason ? '，原因：' + record.ban_reason : '';
+            var until = record.banned_until ? '，解封时间：' + formatTime(record.banned_until) : '，永久封禁';
+            return { type: 'error', text: '该密钥已被封禁' + until + reason + '。' };
+          }
+          return { type: 'error', text: '该密钥的封禁已到期，但记录状态尚未恢复，请联系管理员解封。' };
+        }
+        if (status === 'used') {
+          return { type: 'error', text: '该密钥已使用并作废，不能再次查询。' };
+        }
+        if (status === 'taken') {
+          return { type: 'error', text: '该柜内账号已被取出，无法继续查询。' };
+        }
+        if (status !== CONFIG.ACTIVE_STATUS) {
+          return { type: 'error', text: '当前记录状态为「' + status + '」，暂不可查询。' };
+        }
+        return null;
+      }
+
+      function requestJson(url, method, body) {
+        var controller = new AbortController();
+        var timer = setTimeout(function () { controller.abort(); }, CONFIG.TIMEOUT_MS);
+        var headers = {
+          'Accept': 'application/json',
+          'apikey': CONFIG.API_KEY,
+          'Authorization': 'Bearer ' + CONFIG.API_KEY
+        };
+        if (body !== undefined) headers['Content-Type'] = 'application/json';
+        return fetch(url, {
+          method: method || 'GET',
+          headers: headers,
+          body: body,
+          signal: controller.signal,
+          cache: 'no-store'
+        }).then(function (response) {
+          clearTimeout(timer);
+          if (!response.ok) {
+            return response.text().catch(function () { return ''; }).then(function (text) {
+              var message = 'HTTP ' + response.status;
+              try {
+                var data = JSON.parse(text);
+                message = data.message || data.error_description || data.error || message;
+              } catch (e) {
+                if (text) message = text.slice(0, 180);
+              }
+              var err = new Error(message + '（HTTP ' + response.status + '）');
+              err.status = response.status;
+              err.url = response.url;
+              throw err;
+            });
+          }
+          return response.json();
+        }).catch(function (err) {
+          clearTimeout(timer);
+          if (err && err.name === 'AbortError') throw new Error('请求超时，请检查网络后重试');
+          throw err;
+        });
+      }
+
+      function queryRemote(key, cabinetNo) {
+        if (!CONFIG.API_BASE) {
+          return Promise.reject(new Error('尚未配置 API_BASE'));
+        }
+        if (!CONFIG.API_KEY) {
+          return Promise.reject(new Error('查询端未配置 API_KEY，请重新打开最新版文件。'));
+        }
+        return requestJson(buildQueryUrl(), 'POST', buildQueryBody(key, cabinetNo));
+      }
+
+      function findStatusRecord(key, cabinetNo) {
+        var url = CONFIG.API_BASE.replace(/\/+$/, '') + '/' + encodeURIComponent(CONFIG.TABLE_NAME);
+        var params = new URLSearchParams();
+        params.set('apikey', CONFIG.API_KEY);
+        params.set(CONFIG.KEY_FIELD, 'eq.' + key);
+        params.set(CONFIG.CABINET_FIELD, 'eq.' + cabinetNo);
+        params.set('select', 'status,key_used,banned_until,ban_reason');
+        params.set('order', 'updated_at.desc');
+        params.set('limit', '1');
+        return requestJson(url + '?' + params.toString(), 'GET');
+      }
+
+      function handleQuery(event) {
+        event.preventDefault();
+
+        var key = keyInput.value.trim();
+        var cabinetNo = getCabinetValue();
+
+        keyInput.classList.remove('invalid');
+        cabinetSelect.classList.remove('invalid');
+
+        if (!key) {
+          keyInput.classList.add('invalid');
+          keyInput.focus();
+          showMessage('error', '请输入柜子密钥。');
+          return;
+        }
+
+        if (!cabinetNo) {
+          cabinetSelect.classList.add('invalid');
+          showMessage('error', '请选择柜号。');
+          return;
+        }
+
+        if (CONFIG.SAVE_LAST_KEY) {
+          try { localStorage.setItem(CONFIG.STORAGE_KEY, key); } catch (e) {}
+        }
+
+        hideResult();
+        setLoading(true);
+        showMessage('info', '正在匹配密钥与柜号…');
+
+        queryRemote(key, cabinetNo).then(function (rows) {
+          setLoading(false);
+
+          if (!Array.isArray(rows) || rows.length === 0) {
+            findStatusRecord(key, cabinetNo).then(function (statusRows) {
+              var statusRecord = Array.isArray(statusRows) && statusRows.length ? statusRows[0] : null;
+              var blocked = statusRecord ? statusMessage(statusRecord) : null;
+              hideResult();
+              if (blocked) {
+                showMessage(blocked.type, blocked.text);
+                writeQueryLog({
+                  cabinet_no: String(cabinetNo),
+                  secret_key: key,
+                  result: 'blocked:' + statusRecord[CONFIG.STATUS_FIELD],
+                  source: navigator.userAgent
+                });
+              } else {
+                showMessage('error', '未找到匹配数据，请确认密钥和柜号是否正确。');
+                writeQueryLog({
+                  cabinet_no: String(cabinetNo),
+                  secret_key: key,
+                  result: 'not_found',
+                  source: navigator.userAgent
+                });
+              }
+            }).catch(function () {
+              hideResult();
+              showMessage('error', '未找到匹配数据，请确认密钥和柜号是否正确。');
+              writeQueryLog({
+                cabinet_no: String(cabinetNo),
+                secret_key: key,
+                result: 'not_found',
+                source: navigator.userAgent
+              });
+            });
+            return;
+          }
+
+          var record = rows[0];
+          renderResult(record);
+          showMessage('success', '查询成功，密钥已作废。');
+          writeQueryLog({
+            cabinet_no: String(cabinetNo),
+            secret_key: key,
+            result: 'success',
+            source: navigator.userAgent
+          });
+        }).catch(function (err) {
+          setLoading(false);
+          console.error('柜子查询失败', err);
+
+          if (err && err.message === '尚未配置 API_BASE') {
+            showMessage('info', '当前是前端模板：还没有接入数据库接口。配置 CONFIG.API_BASE 后即可查询。');
+            return;
+          }
+
+          var message = '查询失败，请稍后重试。';
+          if (err && err.message) {
+            if (err.message.indexOf('Failed to fetch') !== -1 || err.message.indexOf('NetworkError') !== -1) {
+              message = '网络连接失败，请切换网络后重试。';
+            } else {
+              message = err.message.slice(0, 180);
+            }
+          }
+          if (err && err.url) message += '\n请求地址：' + err.url;
+          showMessage('error', message);
+          writeQueryLog({
+            cabinet_no: String(cabinetNo),
+            secret_key: key,
+            result: 'error:' + (err && err.status ? err.status : 'network'),
+            source: navigator.userAgent
+          });
+        });
+      }
+
+      function writeQueryLog(payload) {
+        if (!CONFIG.API_BASE || !CONFIG.API_KEY || !CONFIG.LOG_TABLE_NAME) return;
+        var url = CONFIG.API_BASE.replace(/\/+$/, '') + '/' + encodeURIComponent(CONFIG.LOG_TABLE_NAME);
+        fetch(url, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'Accept': 'application/json',
+            apikey: CONFIG.API_KEY,
+            Authorization: 'Bearer ' + CONFIG.API_KEY,
+            'Prefer': 'return=minimal'
+          },
+          body: JSON.stringify(payload)
+        }).catch(function (err) {
+          console.warn('查询日志写入失败', err);
+        });
+      }
+
+      function clearAll() {
+        keyInput.value = '';
+        cabinetSelect.value = '';
+        keyInput.classList.remove('invalid');
+        cabinetSelect.classList.remove('invalid');
+        hideMessage();
+        hideResult();
+        keyInput.focus();
+      }
+
+      // 刷新或重新打开页面时不恢复上次输入，密钥和柜号保持空白。
+      try { localStorage.removeItem(CONFIG.STORAGE_KEY); } catch (e) {}
+
+      var versionEl = document.getElementById('versionText');
+      if (versionEl) versionEl.textContent = '柜子查询端 ' + CONFIG.VERSION + ' · 已连接 Supabase 柜子账号表';
+
+      renderCabinetOptions();
+      clearAll();
+      form.addEventListener('submit', handleQuery);
+      clearBtn.addEventListener('click', clearAll);
+      keyInput.addEventListener('input', function () { keyInput.classList.remove('invalid'); });
+    })();
+  </script>
+</body>
+</html>
