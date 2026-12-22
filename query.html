@@ -159,16 +159,36 @@
 
     .ghost-btn:hover { background: #e4e7ec; }
 
-    .verify-btn {
-      background: #eff6ff;
-      color: var(--primary-dark);
-      border: 1px solid #bfdbfe;
+    .verify-hint {
+      padding: 8px 10px;
+      border-radius: 10px;
+      background: #f8fafc;
+      border: 1px solid var(--line);
     }
 
-    .verify-btn:hover { background: #dbeafe; }
+    .verify-hint.checking {
+      color: var(--primary-dark);
+      background: #eff6ff;
+      border-color: #bfdbfe;
+    }
 
-    .secondary-actions { margin-top: 10px; }
-    .secondary-actions .ghost-btn { flex: 1; }
+    .verify-hint.success {
+      color: var(--success);
+      background: var(--success-bg);
+      border-color: #abefc6;
+    }
+
+    .verify-hint.error {
+      color: var(--error);
+      background: var(--error-bg);
+      border-color: #fecdca;
+    }
+
+    .verify-hint.warning {
+      color: var(--warning);
+      background: var(--warning-bg);
+      border-color: #fedf89;
+    }
 
     .spinner {
       width: 17px;
@@ -301,7 +321,7 @@
             </svg>
             <input id="secretKey" type="text" autocomplete="off" spellcheck="false" placeholder="请输入柜子密钥">
           </div>
-          <p class="hint">密钥由管理员发放，请勿公开分享。</p>
+          <p class="hint verify-hint" id="verifyHint" role="status" aria-live="polite">输入密钥后自动后台校验，仅检查状态，不会作废卡密。</p>
         </div>
 
         <div class="field">
@@ -327,9 +347,6 @@
             <span class="spinner" id="loadingSpinner" hidden></span>
             <span id="queryBtnText">查询柜内账号</span>
           </button>
-        </div>
-        <div class="actions secondary-actions">
-          <button type="button" class="ghost-btn verify-btn" id="verifyBtn">校验卡密</button>
           <button type="button" class="ghost-btn" id="clearBtn">清空</button>
         </div>
       </form>
@@ -385,7 +402,7 @@
         SETTINGS_TABLE_NAME: 'cabinet_settings',
         GLOBAL_NOTE_RPC: 'get_cabinet_locked_note',
         DEFAULT_NOTE: '首充有效期为24小时，如没有首充就是已到期',
-        VERSION: 'v1.5-20261223-verify-key',
+        VERSION: 'v1.6-20261223-auto-verify',
         TIMEOUT_MS: 15000
       };
 
@@ -395,12 +412,14 @@
       var queryBtn = document.getElementById('queryBtn');
       var queryBtnText = document.getElementById('queryBtnText');
       var loadingSpinner = document.getElementById('loadingSpinner');
-      var verifyBtn = document.getElementById('verifyBtn');
+      var verifyHint = document.getElementById('verifyHint');
       var clearBtn = document.getElementById('clearBtn');
       var messageBox = document.getElementById('messageBox');
       var resultBox = document.getElementById('resultBox');
       var dataList = document.getElementById('dataList');
       var globalNote = '';
+      var autoVerifyTimer = null;
+      var autoVerifySeq = 0;
       var keyUseBadge = document.getElementById('keyUseBadge');
       var viewBadge = document.getElementById('viewBadge');
 
@@ -429,9 +448,13 @@
         queryBtnText.textContent = isLoading ? '查询中…' : '查询柜内账号';
       }
 
-      function setVerifyLoading(isLoading) {
-        verifyBtn.disabled = isLoading;
-        verifyBtn.textContent = isLoading ? '校验中…' : '校验卡密';
+      function setVerifyHint(type, text) {
+        verifyHint.className = 'hint verify-hint ' + (type || '');
+        verifyHint.textContent = text;
+      }
+
+      function resetVerifyHint() {
+        setVerifyHint('', '输入密钥后自动后台校验，仅检查状态，不会作废卡密。');
       }
 
       function hideResult() {
@@ -733,7 +756,14 @@
         }
 
         var actualCabinet = String(record.cabinet_no == null ? '' : record.cabinet_no);
-        if (actualCabinet !== String(cabinetNo)) {
+        var status = record[CONFIG.STATUS_FIELD];
+        var keyUsed = record[CONFIG.KEY_USED_FIELD] === true || record[CONFIG.KEY_USED_FIELD] === 1 || record[CONFIG.KEY_USED_FIELD] === 'true';
+        var cabinetMatched = !cabinetNo || actualCabinet === String(cabinetNo);
+        var cabinetText = cabinetNo
+          ? '卡密存在且柜号匹配'
+          : '卡密存在，属于 ' + (actualCabinet || '未知') + ' 号柜';
+
+        if (cabinetNo && !cabinetMatched) {
           return {
             code: 'verify_cabinet_mismatch',
             type: 'warning',
@@ -741,14 +771,11 @@
           };
         }
 
-        var status = record[CONFIG.STATUS_FIELD];
-        var keyUsed = record[CONFIG.KEY_USED_FIELD] === true || record[CONFIG.KEY_USED_FIELD] === 1 || record[CONFIG.KEY_USED_FIELD] === 'true';
-
         if (status === 'used' || keyUsed) {
           return {
             code: 'verify_used',
             type: 'error',
-            text: '卡密存在且柜号匹配，但该密钥已使用并作废，不能再次查询。'
+            text: cabinetText + '，但该密钥已使用并作废，不能再次查询。'
           };
         }
         if (status === 'banned') {
@@ -758,34 +785,36 @@
             return {
               code: 'verify_banned',
               type: 'error',
-              text: '卡密存在且柜号匹配，但已被封禁' + until + reason + '。'
+              text: cabinetText + '，但已被封禁' + until + reason + '。'
             };
           }
           return {
             code: 'verify_banned_expired',
             type: 'error',
-            text: '卡密存在且柜号匹配，但封禁状态尚未恢复，请联系管理员处理。'
+            text: cabinetText + '，但封禁状态尚未恢复，请联系管理员处理。'
           };
         }
         if (status === 'taken') {
           return {
             code: 'verify_taken',
             type: 'error',
-            text: '卡密存在且柜号匹配，但对应账号已被取出。'
+            text: cabinetText + '，但对应账号已被取出。'
           };
         }
         if (status !== CONFIG.ACTIVE_STATUS) {
           return {
             code: 'verify_unavailable',
             type: 'warning',
-            text: '卡密存在且柜号匹配，但当前状态为「' + status + '」，暂不可查询。'
+            text: cabinetText + '，但当前状态为「' + status + '」，暂不可查询。'
           };
         }
 
         return {
           code: 'verify_valid',
           type: 'success',
-          text: '校验通过：卡密存在，且与 ' + cabinetNo + ' 号柜匹配，当前可以查询。校验不会作废卡密。'
+          text: cabinetNo
+            ? '校验通过：卡密存在，且与 ' + cabinetNo + ' 号柜匹配，当前可以查询。校验不会作废卡密。'
+            : '卡密存在，属于 ' + (actualCabinet || '未知') + ' 号柜，状态可用；选择柜号后可核对柜号。校验不会作废卡密。'
         };
       }
 
@@ -814,6 +843,7 @@
 
       function handleQuery(event) {
         event.preventDefault();
+        cancelAutoVerify();
 
         var key = keyInput.value.trim();
         var cabinetNo = getCabinetValue();
@@ -919,61 +949,42 @@
         });
       }
 
-      function handleVerify(event) {
-        event.preventDefault();
+      function cancelAutoVerify() {
+        clearTimeout(autoVerifyTimer);
+        autoVerifySeq += 1;
+      }
 
+      function scheduleAutoVerify() {
+        clearTimeout(autoVerifyTimer);
         var key = keyInput.value.trim();
-        var cabinetNo = getCabinetValue();
-
-        keyInput.classList.remove('invalid');
-        cabinetSelect.classList.remove('invalid');
-
         if (!key) {
-          keyInput.classList.add('invalid');
-          keyInput.focus();
-          showMessage('error', '请输入要校验的柜子密钥。');
+          autoVerifySeq += 1;
+          resetVerifyHint();
+          return;
+        }
+        autoVerifyTimer = setTimeout(runAutoVerify, 500);
+      }
+
+      function runAutoVerify() {
+        var key = keyInput.value.trim();
+        if (!key) {
+          resetVerifyHint();
           return;
         }
 
-        if (!cabinetNo) {
-          cabinetSelect.classList.add('invalid');
-          showMessage('error', '请选择柜号后再校验。');
-          return;
-        }
-
-        hideResult();
-        setVerifyLoading(true);
-        showMessage('info', '正在校验卡密是否存在、柜号是否匹配…');
+        var seq = ++autoVerifySeq;
+        var cabinetNo = getCabinetValue();
+        setVerifyHint('checking', '正在后台校验卡密…');
 
         verifyRemote(key).then(function (rows) {
+          if (seq !== autoVerifySeq || keyInput.value.trim() !== key) return;
           var record = Array.isArray(rows) && rows.length ? rows[0] : null;
           var result = verifyResultMessage(record, cabinetNo);
-          showMessage(result.type, result.text);
-          writeQueryLog({
-            cabinet_no: String(cabinetNo),
-            secret_key: key,
-            result: result.code,
-            source: navigator.userAgent
-          });
+          setVerifyHint(result.type, result.text);
         }).catch(function (err) {
-          console.error('卡密校验失败', err);
-          var message = '校验失败，请稍后重试。';
-          if (err && err.message) {
-            if (err.message.indexOf('Failed to fetch') !== -1 || err.message.indexOf('NetworkError') !== -1) {
-              message = '网络连接失败，请切换网络后重试。';
-            } else {
-              message = err.message.slice(0, 180);
-            }
-          }
-          showMessage('error', message);
-          writeQueryLog({
-            cabinet_no: String(cabinetNo),
-            secret_key: key,
-            result: 'verify_error:' + (err && err.status ? err.status : 'network'),
-            source: navigator.userAgent
-          });
-        }).finally(function () {
-          setVerifyLoading(false);
+          if (seq !== autoVerifySeq || keyInput.value.trim() !== key) return;
+          console.error('卡密自动校验失败', err);
+          setVerifyHint('error', '卡密自动校验暂时失败，请检查网络；仍可点击“查询柜内账号”。');
         });
       }
 
@@ -996,12 +1007,14 @@
       }
 
       function clearAll() {
+        cancelAutoVerify();
         keyInput.value = '';
         cabinetSelect.value = '';
         keyInput.classList.remove('invalid');
         cabinetSelect.classList.remove('invalid');
         hideMessage();
         hideResult();
+        resetVerifyHint();
         keyInput.focus();
       }
 
@@ -1012,9 +1025,15 @@
       clearAll();
       loadGlobalNote();
       form.addEventListener('submit', handleQuery);
-      verifyBtn.addEventListener('click', handleVerify);
       clearBtn.addEventListener('click', clearAll);
-      keyInput.addEventListener('input', function () { keyInput.classList.remove('invalid'); });
+      keyInput.addEventListener('input', function () {
+        keyInput.classList.remove('invalid');
+        scheduleAutoVerify();
+      });
+      cabinetSelect.addEventListener('change', function () {
+        cabinetSelect.classList.remove('invalid');
+        if (keyInput.value.trim()) runAutoVerify();
+      });
     })();
   </script>
 </body>
