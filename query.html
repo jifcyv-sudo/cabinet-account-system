@@ -144,8 +144,17 @@
       gap: 9px;
     }
 
-    .primary-btn:hover { background: var(--primary-dark); }
-    .primary-btn:disabled { opacity: .68; cursor: not-allowed; }
+    .primary-btn:hover:not(:disabled) { background: var(--primary-dark); }
+    .primary-btn:disabled,
+    .primary-btn.is-disabled {
+      background: #98a2b3;
+      color: #ffffff;
+      opacity: 1;
+      cursor: not-allowed;
+      box-shadow: none;
+    }
+    .primary-btn:disabled:hover,
+    .primary-btn.is-disabled:hover { background: #98a2b3; }
 
     .ghost-btn {
       height: 48px;
@@ -343,7 +352,7 @@
         </div>
 
         <div class="actions">
-          <button type="submit" class="primary-btn" id="queryBtn">
+          <button type="submit" class="primary-btn is-disabled" id="queryBtn" disabled>
             <span class="spinner" id="loadingSpinner" hidden></span>
             <span id="queryBtnText">查询柜内账号</span>
           </button>
@@ -402,7 +411,7 @@
         SETTINGS_TABLE_NAME: 'cabinet_settings',
         GLOBAL_NOTE_RPC: 'get_cabinet_locked_note',
         DEFAULT_NOTE: '首充有效期为24小时，如没有首充就是已到期',
-        VERSION: 'v1.6-20261223-auto-verify',
+        VERSION: 'v1.7-20261223-verify-gate',
         TIMEOUT_MS: 15000
       };
 
@@ -420,6 +429,9 @@
       var globalNote = '';
       var autoVerifyTimer = null;
       var autoVerifySeq = 0;
+      var verifyState = 'idle';
+      var queryCompleted = false;
+      var isQuerying = false;
       var keyUseBadge = document.getElementById('keyUseBadge');
       var viewBadge = document.getElementById('viewBadge');
 
@@ -442,10 +454,25 @@
         messageBox.textContent = '';
       }
 
+      function updateQueryButton() {
+        var canQuery = !isQuerying && !queryCompleted && verifyState === 'valid';
+        queryBtn.disabled = !canQuery;
+        queryBtn.classList.toggle('is-disabled', !canQuery);
+        if (!isQuerying) {
+          queryBtnText.textContent = queryCompleted ? '已查询，请勿重复点击' : '查询柜内账号';
+        }
+      }
+
       function setLoading(isLoading) {
-        queryBtn.disabled = isLoading;
+        isQuerying = isLoading;
         loadingSpinner.hidden = !isLoading;
-        queryBtnText.textContent = isLoading ? '查询中…' : '查询柜内账号';
+        if (isLoading) {
+          queryBtn.disabled = true;
+          queryBtn.classList.add('is-disabled');
+          queryBtnText.textContent = '查询中…';
+        } else {
+          updateQueryButton();
+        }
       }
 
       function setVerifyHint(type, text) {
@@ -814,8 +841,8 @@
           code: 'verify_valid',
           type: 'success',
           text: cabinetNo
-            ? '校验通过：卡密存在，且与 ' + cabinetNo + ' 号柜匹配，当前可以查询。校验不会作废卡密。'
-            : '卡密存在，属于 ' + (actualCabinet || '未知') + ' 号柜，状态可用；选择柜号后可核对柜号。校验不会作废卡密。'
+            ? '校验通过：卡密存在，且与 ' + cabinetNo + ' 号柜匹配，当前可以查询。'
+            : '卡密存在，属于 ' + (actualCabinet || '未知') + ' 号柜，状态可用；选择柜号后可核对柜号。'
         };
       }
 
@@ -844,6 +871,12 @@
 
       function handleQuery(event) {
         event.preventDefault();
+
+        if (queryCompleted || verifyState !== 'valid' || queryBtn.disabled) {
+          showMessage('error', queryCompleted ? '该卡密已查询，不能重复查询。' : '请等待卡密自动校验通过后再查询。');
+          return;
+        }
+
         cancelAutoVerify();
 
         var key = keyInput.value.trim();
@@ -879,6 +912,7 @@
           setLoading(false);
 
           if (!Array.isArray(rows) || rows.length === 0) {
+            runAutoVerify();
             findStatusRecord(key, cabinetNo).then(function (statusRows) {
               var statusRecord = Array.isArray(statusRows) && statusRows.length ? statusRows[0] : null;
               var blocked = statusRecord ? statusMessage(statusRecord) : null;
@@ -916,6 +950,9 @@
           var record = rows[0];
           renderResult(record);
           showMessage('success', '查询成功，密钥已作废。');
+          queryCompleted = true;
+          updateQueryButton();
+          runAutoVerify();
           writeQueryLog({
             cabinet_no: String(cabinetNo),
             secret_key: key,
@@ -958,34 +995,47 @@
       function scheduleAutoVerify() {
         clearTimeout(autoVerifyTimer);
         var key = keyInput.value.trim();
+        queryCompleted = false;
         if (!key) {
           autoVerifySeq += 1;
+          verifyState = 'idle';
           resetVerifyHint();
+          updateQueryButton();
           return;
         }
+        verifyState = 'checking';
+        updateQueryButton();
         autoVerifyTimer = setTimeout(runAutoVerify, 500);
       }
 
       function runAutoVerify() {
         var key = keyInput.value.trim();
         if (!key) {
+          verifyState = 'idle';
           resetVerifyHint();
+          updateQueryButton();
           return;
         }
 
         var seq = ++autoVerifySeq;
         var cabinetNo = getCabinetValue();
+        verifyState = 'checking';
+        updateQueryButton();
         setVerifyHint('checking', '正在后台校验卡密…');
 
         verifyRemote(key).then(function (rows) {
           if (seq !== autoVerifySeq || keyInput.value.trim() !== key) return;
           var record = Array.isArray(rows) && rows.length ? rows[0] : null;
           var result = verifyResultMessage(record, cabinetNo);
+          verifyState = cabinetNo && result.code === 'verify_valid' ? 'valid' : 'invalid';
           setVerifyHint(result.type, result.text);
+          updateQueryButton();
         }).catch(function (err) {
           if (seq !== autoVerifySeq || keyInput.value.trim() !== key) return;
           console.error('卡密自动校验失败', err);
-          setVerifyHint('error', '卡密自动校验暂时失败，请检查网络；仍可点击“查询柜内账号”。');
+          verifyState = 'error';
+          setVerifyHint('error', '卡密自动校验暂时失败，请检查网络。');
+          updateQueryButton();
         });
       }
 
@@ -1009,6 +1059,8 @@
 
       function clearAll() {
         cancelAutoVerify();
+        queryCompleted = false;
+        verifyState = 'idle';
         keyInput.value = '';
         cabinetSelect.value = '';
         keyInput.classList.remove('invalid');
@@ -1016,6 +1068,7 @@
         hideMessage();
         hideResult();
         resetVerifyHint();
+        updateQueryButton();
         keyInput.focus();
       }
 
@@ -1033,7 +1086,13 @@
       });
       cabinetSelect.addEventListener('change', function () {
         cabinetSelect.classList.remove('invalid');
-        if (keyInput.value.trim()) runAutoVerify();
+        queryCompleted = false;
+        if (keyInput.value.trim()) {
+          runAutoVerify();
+        } else {
+          verifyState = 'idle';
+          updateQueryButton();
+        }
       });
     })();
   </script>
