@@ -321,7 +321,7 @@
             </svg>
             <input id="secretKey" type="text" autocomplete="off" spellcheck="false" placeholder="请输入柜子密钥">
           </div>
-          <p class="hint verify-hint" id="verifyHint" role="status" aria-live="polite">输入密钥后自动后台校验，仅检查状态，不会作废卡密。</p>
+          <p class="hint verify-hint" id="verifyHint" role="status" aria-live="polite" hidden></p>
         </div>
 
         <div class="field">
@@ -451,10 +451,11 @@
       function setVerifyHint(type, text) {
         verifyHint.className = 'hint verify-hint ' + (type || '');
         verifyHint.textContent = text;
+        verifyHint.hidden = !text;
       }
 
       function resetVerifyHint() {
-        setVerifyHint('', '输入密钥后自动后台校验，仅检查状态，不会作废卡密。');
+        setVerifyHint('', '');
       }
 
       function hideResult() {
