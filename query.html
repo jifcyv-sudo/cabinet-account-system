@@ -159,6 +159,17 @@
 
     .ghost-btn:hover { background: #e4e7ec; }
 
+    .verify-btn {
+      background: #eff6ff;
+      color: var(--primary-dark);
+      border: 1px solid #bfdbfe;
+    }
+
+    .verify-btn:hover { background: #dbeafe; }
+
+    .secondary-actions { margin-top: 10px; }
+    .secondary-actions .ghost-btn { flex: 1; }
+
     .spinner {
       width: 17px;
       height: 17px;
@@ -316,6 +327,9 @@
             <span class="spinner" id="loadingSpinner" hidden></span>
             <span id="queryBtnText">查询柜内账号</span>
           </button>
+        </div>
+        <div class="actions secondary-actions">
+          <button type="button" class="ghost-btn verify-btn" id="verifyBtn">校验卡密</button>
           <button type="button" class="ghost-btn" id="clearBtn">清空</button>
         </div>
       </form>
@@ -371,7 +385,7 @@
         SETTINGS_TABLE_NAME: 'cabinet_settings',
         GLOBAL_NOTE_RPC: 'get_cabinet_locked_note',
         DEFAULT_NOTE: '首充有效期为24小时，如没有首充就是已到期',
-        VERSION: 'v1.4-20261223-default-note',
+        VERSION: 'v1.5-20261223-verify-key',
         TIMEOUT_MS: 15000
       };
 
@@ -381,6 +395,7 @@
       var queryBtn = document.getElementById('queryBtn');
       var queryBtnText = document.getElementById('queryBtnText');
       var loadingSpinner = document.getElementById('loadingSpinner');
+      var verifyBtn = document.getElementById('verifyBtn');
       var clearBtn = document.getElementById('clearBtn');
       var messageBox = document.getElementById('messageBox');
       var resultBox = document.getElementById('resultBox');
@@ -412,6 +427,11 @@
         queryBtn.disabled = isLoading;
         loadingSpinner.hidden = !isLoading;
         queryBtnText.textContent = isLoading ? '查询中…' : '查询柜内账号';
+      }
+
+      function setVerifyLoading(isLoading) {
+        verifyBtn.disabled = isLoading;
+        verifyBtn.textContent = isLoading ? '校验中…' : '校验卡密';
       }
 
       function hideResult() {
@@ -692,6 +712,83 @@
         return requestJson(buildQueryUrl(), 'POST', buildQueryBody(key, cabinetNo));
       }
 
+      function verifyRemote(key) {
+        var url = CONFIG.API_BASE.replace(/\/+$/, '') + '/' + encodeURIComponent(CONFIG.TABLE_NAME);
+        var params = new URLSearchParams();
+        params.set('apikey', CONFIG.API_KEY);
+        params.set(CONFIG.KEY_FIELD, 'eq.' + key);
+        params.set('select', 'cabinet_no,status,key_used,key_used_at,banned_until,ban_reason,updated_at');
+        params.set('order', 'updated_at.desc');
+        params.set('limit', '1');
+        return requestJson(url + '?' + params.toString(), 'GET');
+      }
+
+      function verifyResultMessage(record, cabinetNo) {
+        if (!record) {
+          return {
+            code: 'verify_not_found',
+            type: 'error',
+            text: '卡密不存在，请检查密钥是否输入正确。'
+          };
+        }
+
+        var actualCabinet = String(record.cabinet_no == null ? '' : record.cabinet_no);
+        if (actualCabinet !== String(cabinetNo)) {
+          return {
+            code: 'verify_cabinet_mismatch',
+            type: 'warning',
+            text: '卡密存在，但它属于 ' + (actualCabinet || '未知') + ' 号柜，请选择对应柜号后再查询。'
+          };
+        }
+
+        var status = record[CONFIG.STATUS_FIELD];
+        var keyUsed = record[CONFIG.KEY_USED_FIELD] === true || record[CONFIG.KEY_USED_FIELD] === 1 || record[CONFIG.KEY_USED_FIELD] === 'true';
+
+        if (status === 'used' || keyUsed) {
+          return {
+            code: 'verify_used',
+            type: 'error',
+            text: '卡密存在且柜号匹配，但该密钥已使用并作废，不能再次查询。'
+          };
+        }
+        if (status === 'banned') {
+          if (isBanActive(record)) {
+            var reason = record.ban_reason ? '，原因：' + record.ban_reason : '';
+            var until = record.banned_until ? '，解封时间：' + formatTime(record.banned_until) : '，永久封禁';
+            return {
+              code: 'verify_banned',
+              type: 'error',
+              text: '卡密存在且柜号匹配，但已被封禁' + until + reason + '。'
+            };
+          }
+          return {
+            code: 'verify_banned_expired',
+            type: 'error',
+            text: '卡密存在且柜号匹配，但封禁状态尚未恢复，请联系管理员处理。'
+          };
+        }
+        if (status === 'taken') {
+          return {
+            code: 'verify_taken',
+            type: 'error',
+            text: '卡密存在且柜号匹配，但对应账号已被取出。'
+          };
+        }
+        if (status !== CONFIG.ACTIVE_STATUS) {
+          return {
+            code: 'verify_unavailable',
+            type: 'warning',
+            text: '卡密存在且柜号匹配，但当前状态为「' + status + '」，暂不可查询。'
+          };
+        }
+
+        return {
+          code: 'verify_valid',
+          type: 'success',
+          text: '校验通过：卡密存在，且与 ' + cabinetNo + ' 号柜匹配，当前可以查询。校验不会作废卡密。'
+        };
+      }
+
       function loadGlobalNote() {
         var url = CONFIG.API_BASE.replace(/\/+$/, '') + '/rpc/' + encodeURIComponent(CONFIG.GLOBAL_NOTE_RPC);
         return requestJson(url, 'POST', '{}').then(function (data) {
@@ -822,6 +919,64 @@
         });
       }
 
+      function handleVerify(event) {
+        event.preventDefault();
+
+        var key = keyInput.value.trim();
+        var cabinetNo = getCabinetValue();
+
+        keyInput.classList.remove('invalid');
+        cabinetSelect.classList.remove('invalid');
+
+        if (!key) {
+          keyInput.classList.add('invalid');
+          keyInput.focus();
+          showMessage('error', '请输入要校验的柜子密钥。');
+          return;
+        }
+
+        if (!cabinetNo) {
+          cabinetSelect.classList.add('invalid');
+          showMessage('error', '请选择柜号后再校验。');
+          return;
+        }
+
+        hideResult();
+        setVerifyLoading(true);
+        showMessage('info', '正在校验卡密是否存在、柜号是否匹配…');
+
+        verifyRemote(key).then(function (rows) {
+          var record = Array.isArray(rows) && rows.length ? rows[0] : null;
+          var result = verifyResultMessage(record, cabinetNo);
+          showMessage(result.type, result.text);
+          writeQueryLog({
+            cabinet_no: String(cabinetNo),
+            secret_key: key,
+            result: result.code,
+            source: navigator.userAgent
+          });
+        }).catch(function (err) {
+          console.error('卡密校验失败', err);
+          var message = '校验失败，请稍后重试。';
+          if (err && err.message) {
+            if (err.message.indexOf('Failed to fetch') !== -1 || err.message.indexOf('NetworkError') !== -1) {
+              message = '网络连接失败，请切换网络后重试。';
+            } else {
+              message = err.message.slice(0, 180);
+            }
+          }
+          showMessage('error', message);
+          writeQueryLog({
+            cabinet_no: String(cabinetNo),
+            secret_key: key,
+            result: 'verify_error:' + (err && err.status ? err.status : 'network'),
+            source: navigator.userAgent
+          });
+        }).finally(function () {
+          setVerifyLoading(false);
+        });
+      }
+
       function writeQueryLog(payload) {
         if (!CONFIG.API_BASE || !CONFIG.API_KEY || !CONFIG.LOG_TABLE_NAME) return;
         var url = CONFIG.API_BASE.replace(/\/+$/, '') + '/' + encodeURIComponent(CONFIG.LOG_TABLE_NAME);
@@ -857,6 +1012,7 @@
       clearAll();
       loadGlobalNote();
       form.addEventListener('submit', handleQuery);
+      verifyBtn.addEventListener('click', handleVerify);
       clearBtn.addEventListener('click', clearAll);
       keyInput.addEventListener('input', function () { keyInput.classList.remove('invalid'); });
     })();
