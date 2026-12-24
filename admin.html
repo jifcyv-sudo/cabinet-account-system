@@ -793,7 +793,7 @@ $('genTenBtn').addEventListener('click', function () {
 
   var remain = 3;
   btn.disabled = true;
-  btn.textContent = '生成中 ' + remain + ' 秒';
+  btn.textContent = '生成中…';
   clearInterval(genCooldownTimer);
 
   genCooldownTimer = setInterval(function () {
@@ -804,12 +804,10 @@ $('genTenBtn').addEventListener('click', function () {
 
       for (var i = 0; i < 10; i++) state.generatedPasswords.push(randomPassword(10));
       renderGeneratedPasswords();
-      toast('已生成 10 个 10 位字母数字卡密');
+      toast('已生成 10 个卡密');
 
       btn.disabled = false;
       btn.textContent = '随机生成 10 个卡密';
-    } else {
-      btn.textContent = '生成中 ' + remain + ' 秒';
     }
   }, 1000);
 });
