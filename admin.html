@@ -817,12 +817,26 @@ function renderGeneratedPasswords() {
     return;
   }
   box.hidden = false;
-  box.innerHTML = state.generatedPasswords.map(function (pwd) {
-    return '<div class="generated-item"><code>' + escapeHtml(pwd) + '</code></div>';
+  box.innerHTML = state.generatedPasswords.map(function (pwd, index) {
+    return '<div class="generated-item">' +
+      '<code>' + escapeHtml(pwd) + '</code>' +
+      '<button type="button" data-select-index="' + index + '">选中</button>' +
+    '</div>';
   }).join('');
 }
 
 var genCooldownTimer = null;
+$('generatedList').addEventListener('click', function (e) {
+  var btn = e.target.closest('[data-select-index]');
+  if (!btn) return;
+  var index = Number(btn.getAttribute('data-select-index'));
+  var pwd = state.generatedPasswords[index];
+  if (!pwd) return;
+  $('addSecretKey').value = pwd;
+  $('addSecretKey').focus();
+  toast('已选中卡密');
+});
+
 $('genTenBtn').addEventListener('click', function () {
   var btn = $('genTenBtn');
   if (btn.disabled) return;
