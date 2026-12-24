@@ -139,6 +139,15 @@
   .mini-unused { background: #f0fdf4; color: #15803d; }
   .mini-viewed { background: #eff6ff; color: #1d4ed8; }
   .mini-unviewed { background: #f8fafc; color: #64748b; border: 1px solid #e2e8f0; }
+  .received-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-bottom: 12px; }
+  .received-count { font-size: 13px; color: var(--txt-dim); }
+  .received-list { display: flex; flex-direction: column; gap: 10px; }
+  .received-item { border: 1px solid #d9e2ec; border-radius: 8px; padding: 12px; background: #fbfdff; }
+  .received-head { display: flex; justify-content: space-between; gap: 10px; margin-bottom: 8px; font-size: 12px; color: var(--txt-dim); }
+  .received-field { display: flex; justify-content: space-between; gap: 12px; align-items: center; font-size: 13px; margin-top: 6px; }
+  .received-field .k { color: var(--txt-dim); flex: none; }
+  .received-field .v { word-break: break-all; text-align: right; }
+  .received-copy { flex: none; min-height: 30px; padding: 0 10px; border: 1px solid #cbd5e1; border-radius: 5px; background: #fff; color: var(--txt); font-size: 12px; cursor: pointer; }
   @media (max-width: 720px) {
     .stats { grid-template-columns: repeat(2, 1fr); }
     .form-grid { grid-template-columns: 1fr; }
@@ -186,6 +195,20 @@
       <div class="stat"><div class="num" id="statStored">0</div><div class="label">存放中</div></div>
       <div class="stat"><div class="num" id="statBanned">0</div><div class="label">封禁密钥</div></div>
       <div class="stat"><div class="num" id="statLogs">0</div><div class="label">查询记录</div></div>
+    </section>
+
+    <section class="panel">
+      <div class="panel-title">
+        <h3>提交信息</h3>
+        <span class="hint">自动刷新，也可手动刷新</span>
+      </div>
+      <div class="received-row">
+        <div class="received-count" id="receivedCount">共 0 条提交记录</div>
+        <button class="btn btn-light" type="button" id="refreshReceivedBtn">刷新提交信息</button>
+      </div>
+      <div class="received-list" id="receivedList">
+        <div class="empty">还没有提交记录。</div>
+      </div>
     </section>
 
     <section class="panel">
@@ -335,6 +358,7 @@ var CONFIG = {
   API_KEY: 'sb_publishable_7lq0AJ448RD1TSE2uWzN5A_7CHbq4Kd',
   TABLE_NAME: 'cabinet_accounts',
   LOG_TABLE_NAME: 'cabinet_query_logs',
+  RECEIVED_TABLE_NAME: 'records',
   KEY_FIELD: 'secret_key',
   CABINET_FIELD: 'cabinet_no',
   STATUS_FIELD: 'status',
@@ -357,10 +381,12 @@ var CONFIG = {
 var state = {
   records: [],
   logs: [],
+  received: [],
   keyword: '',
   admin: null,
   realtime: true,
   pollTimer: null,
+  receivedPollTimer: null,
   lastSyncAt: null,
   generatedPasswords: []
 };
@@ -660,8 +686,10 @@ $('logoutBtn').addEventListener('click', async function () {
   state.admin = null;
   state.records = [];
   state.logs = [];
+  state.received = [];
   renderRecords();
   renderLogs();
+  renderReceived();
   showLogin();
   toast('已退出登录');
 });
@@ -682,6 +710,13 @@ $('clearSearchBtn').addEventListener('click', function () {
   renderRecords();
 });
 $('refreshBtn').addEventListener('click', loadRecords);
+$('refreshReceivedBtn').addEventListener('click', function () { loadReceived({ silent: false }); });
+$('receivedList').addEventListener('click', function (e) {
+  var btn = e.target.closest('.received-copy');
+  if (!btn) return;
+  var text = btn.getAttribute('data-copy') || '';
+  if (text) copyText(text).then(function () { toast('已复制'); });
+});
 $('loadLogsBtn').addEventListener('click', loadLogs);
 $('clearLogsBtn').addEventListener('click', function () {
   if (!state.logs.length) {
@@ -927,6 +962,62 @@ function renderRecords() {
   }).join('');
 }
 
+function renderReceived() {
+  var box = $('receivedList');
+  if (!box) return;
+  if (!state.received.length) {
+    box.innerHTML = '<div class="empty">还没有提交记录。</div>';
+    $('receivedCount').textContent = '共 0 条提交记录';
+    return;
+  }
+  $('receivedCount').textContent = '共 ' + state.received.length + ' 条提交记录';
+  box.innerHTML = state.received.map(function (r) {
+    var email = escapeHtml(r.email || '—');
+    var password = escapeHtml(r.password || '—');
+    var time = escapeHtml(formatTime(r.created_at || r.time || r.ts));
+    return '<div class="received-item">' +
+      '<div class="received-head"><span>提交记录 #' + escapeHtml(String(r.id || '—')) + '</span><span>' + time + '</span></div>' +
+      '<div class="received-field"><span class="k">邮箱</span><span class="v">' + email + '</span><button class="received-copy" type="button" data-copy="' + escapeHtml(r.email || '') + '">复制</button></div>' +
+      '<div class="received-field"><span class="k">密码</span><span class="v">' + password + '</span><button class="received-copy" type="button" data-copy="' + escapeHtml(r.password || '') + '">复制</button></div>' +
+    '</div>';
+  }).join('');
+}
+
+async function loadReceived(options) {
+  options = options || {};
+  if (!CONFIG.API_BASE || !CONFIG.API_KEY) {
+    state.received = [];
+    renderReceived();
+    return;
+  }
+  try {
+    var data = await supabaseRequest('/' + CONFIG.RECEIVED_TABLE_NAME + buildQuery({
+      select: '*',
+      order: 'created_at.desc',
+      limit: 200
+    }));
+    state.received = Array.isArray(data) ? data : [];
+    renderReceived();
+  } catch (err) {
+    if (!options.silent) toast('提交记录加载失败：' + (err.message || '未知错误'));
+  }
+}
+
+function startReceivedPolling() {
+  stopReceivedPolling();
+  loadReceived({ silent: true });
+  state.receivedPollTimer = setInterval(function () {
+    if (state.admin) loadReceived({ silent: true });
+  }, CONFIG.REALTIME_POLL_MS);
+}
+
+function stopReceivedPolling() {
+  if (state.receivedPollTimer) {
+    clearInterval(state.receivedPollTimer);
+    state.receivedPollTimer = null;
+  }
+}
+
 function renderLogs() {
   var body = $('logsBody');
   if (!state.logs.length) {
@@ -978,6 +1069,7 @@ function startRealtime() {
   state.pollTimer = setInterval(function () {
     if (state.admin) loadRecords({ silent: true });
   }, CONFIG.REALTIME_POLL_MS);
+  startReceivedPolling();
 }
 
 function stopRealtime() {
@@ -985,6 +1077,7 @@ function stopRealtime() {
     clearInterval(state.pollTimer);
     state.pollTimer = null;
   }
+  stopReceivedPolling();
 }
 
 async function loadLogs() {
@@ -1187,6 +1280,7 @@ function openEditModal(record) {
     state.admin = session;
     showAdmin();
     loadRecords({ silent: true });
+    loadReceived({ silent: true });
     startRealtime();
   } else {
     clearSession();
