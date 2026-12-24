@@ -383,6 +383,7 @@ var CONFIG = {
   VIEWED_AT_FIELD: 'viewed_at',
   REALTIME_POLL_MS: 5000,
   SESSION_KEY: 'cabinet_admin_session_v1',
+  SESSION_DURATION_MS: 3 * 60 * 60 * 1000,
   NOTE_LOCK_KEY: 'cabinet_admin_note_lock_v1',
   DEFAULT_NOTE: '首充有效期为24小时，如没有首充就是已到期',
   SETTINGS_TABLE_NAME: 'cabinet_settings',
@@ -398,6 +399,7 @@ var state = {
   realtime: true,
   pollTimer: null,
   receivedPollTimer: null,
+  sessionCheckTimer: null,
   receivedRefreshing: false,
   receivedCollapsed: false,
   lastSyncAt: null,
@@ -549,9 +551,10 @@ function getAccessToken() {
   return session && session.access_token ? session.access_token : '';
 }
 function isSessionValid(session) {
-  if (!session || !session.access_token) return false;
-  if (!session.expires_at) return true;
-  return new Date(session.expires_at).getTime() > Date.now() + 30000;
+  if (!session || !session.access_token || !session.expires_at) return false;
+  var expiresAt = new Date(session.expires_at).getTime();
+  if (isNaN(expiresAt)) return false;
+  return expiresAt > Date.now() + 30000;
 }
 
 async function supabaseRequest(path, options) {
@@ -652,13 +655,14 @@ $('loginBtn').addEventListener('click', async function () {
   btn.textContent = '正在验证账号...';
   try {
     var auth = await signInWithPassword(email, password);
+    var now = Date.now();
     var session = {
       access_token: auth.access_token,
       refresh_token: auth.refresh_token,
-      expires_at: auth.expires_at ? new Date(Date.now() + auth.expires_at * 1000).toISOString() : null,
+      expires_at: new Date(now + CONFIG.SESSION_DURATION_MS).toISOString(),
       user: auth.user || null,
       email: email,
-      loggedAt: new Date().toISOString()
+      loggedAt: new Date(now).toISOString()
     };
     saveSession(session);
     state.admin = session;
@@ -1105,6 +1109,26 @@ async function loadRecords(options) {
   }
 }
 
+function stopSessionCheck() {
+  if (state.sessionCheckTimer) {
+    clearInterval(state.sessionCheckTimer);
+    state.sessionCheckTimer = null;
+  }
+}
+
+function startSessionCheck() {
+  stopSessionCheck();
+  state.sessionCheckTimer = setInterval(function () {
+    if (!isSessionValid(getSession())) {
+      stopRealtime();
+      clearSession();
+      state.admin = null;
+      showLogin();
+      toast('登录已过期，请重新登录');
+    }
+  }, 1000);
+}
+
 function startRealtime() {
   stopRealtime();
   if (!state.realtime) return;
@@ -1113,6 +1137,7 @@ function startRealtime() {
     if (state.admin) loadRecords({ silent: true });
   }, CONFIG.REALTIME_POLL_MS);
   startReceivedPolling();
+  startSessionCheck();
 }
 
 function stopRealtime() {
@@ -1121,6 +1146,7 @@ function stopRealtime() {
     state.pollTimer = null;
   }
   stopReceivedPolling();
+  stopSessionCheck();
 }
 
 async function loadLogs() {
