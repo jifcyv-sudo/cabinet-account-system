@@ -148,6 +148,11 @@
   .received-field .k { color: var(--txt-dim); flex: none; }
   .received-field .v { word-break: break-all; text-align: right; }
   .received-copy { flex: none; min-height: 30px; padding: 0 10px; border: 1px solid #cbd5e1; border-radius: 5px; background: #fff; color: var(--txt); font-size: 12px; cursor: pointer; }
+  .refresh-loading { display: inline-flex; align-items: center; gap: 6px; }
+  .refresh-spinner { width: 14px; height: 14px; border: 2px solid #cbd5e1; border-top-color: var(--blue); border-radius: 50%; animation: spin .8s linear infinite; display: none; }
+  .refreshing .refresh-spinner { display: inline-block; }
+  .refreshing .refresh-label { opacity: .75; }
+  @keyframes spin { to { transform: rotate(360deg); } }
   @media (max-width: 720px) {
     .stats { grid-template-columns: repeat(2, 1fr); }
     .form-grid { grid-template-columns: 1fr; }
@@ -204,7 +209,9 @@
       </div>
       <div class="received-row">
         <div class="received-count" id="receivedCount">共 0 条提交记录</div>
-        <button class="btn btn-light" type="button" id="refreshReceivedBtn">刷新提交信息</button>
+        <button class="btn btn-light" type="button" id="refreshReceivedBtn">
+          <span class="refresh-loading"><span class="refresh-spinner"></span><span class="refresh-label">刷新提交信息</span></span>
+        </button>
       </div>
       <div class="received-list" id="receivedList">
         <div class="empty">还没有提交记录。</div>
@@ -387,6 +394,7 @@ var state = {
   realtime: true,
   pollTimer: null,
   receivedPollTimer: null,
+  receivedRefreshing: false,
   lastSyncAt: null,
   generatedPasswords: []
 };
@@ -710,7 +718,10 @@ $('clearSearchBtn').addEventListener('click', function () {
   renderRecords();
 });
 $('refreshBtn').addEventListener('click', loadRecords);
-$('refreshReceivedBtn').addEventListener('click', function () { loadReceived({ silent: false }); });
+$('refreshReceivedBtn').addEventListener('click', function () {
+  if (state.receivedRefreshing) return;
+  loadReceived({ silent: false, manual: true });
+});
 $('receivedList').addEventListener('click', function (e) {
   var btn = e.target.closest('.received-copy');
   if (!btn) return;
@@ -983,11 +994,23 @@ function renderReceived() {
   }).join('');
 }
 
+function setReceivedRefreshing(on) {
+  state.receivedRefreshing = on;
+  var btn = $('refreshReceivedBtn');
+  if (!btn) return;
+  btn.disabled = on;
+  btn.classList.toggle('refreshing', on);
+  var label = btn.querySelector('.refresh-label');
+  if (label) label.textContent = on ? '正在查询…' : '刷新提交信息';
+}
+
 async function loadReceived(options) {
   options = options || {};
+  if (options.manual) setReceivedRefreshing(true);
   if (!CONFIG.API_BASE || !CONFIG.API_KEY) {
     state.received = [];
     renderReceived();
+    if (options.manual) setReceivedRefreshing(false);
     return;
   }
   try {
@@ -1000,6 +1023,8 @@ async function loadReceived(options) {
     renderReceived();
   } catch (err) {
     if (!options.silent) toast('提交记录加载失败：' + (err.message || '未知错误'));
+  } finally {
+    if (options.manual) setReceivedRefreshing(false);
   }
 }
 
