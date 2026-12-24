@@ -297,6 +297,76 @@
       cursor: pointer;
     }
 
+    .guide-section {
+      margin-top: 16px;
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      padding: 16px 14px;
+      background: #fcfdff;
+    }
+
+    .guide-title {
+      font-size: 15px;
+      font-weight: 800;
+      margin-bottom: 14px;
+      color: var(--text);
+    }
+
+    .guide-step {
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+      padding-bottom: 16px;
+      margin-bottom: 16px;
+      border-bottom: 1px dashed var(--line);
+    }
+
+    .guide-step:last-child {
+      padding-bottom: 0;
+      margin-bottom: 0;
+      border-bottom: none;
+    }
+
+    .guide-step-head {
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      font-size: 14px;
+      line-height: 1.6;
+      color: var(--text);
+    }
+
+    .guide-step-num {
+      flex: none;
+      width: 22px;
+      height: 22px;
+      border-radius: 50%;
+      background: var(--primary);
+      color: #fff;
+      font-size: 12.5px;
+      font-weight: 800;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      margin-top: 1px;
+    }
+
+    .guide-step-img {
+      display: block;
+      width: 100%;
+      max-width: 320px;
+      margin-left: 32px;
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      overflow: hidden;
+    }
+
+    .guide-step-img img {
+      display: block;
+      width: 100%;
+      height: auto;
+    }
+
     .footer-note {
       margin-top: 18px;
       text-align: center;
@@ -370,6 +440,50 @@
           </div>
         </div>
         <div class="data-list" id="dataList"></div>
+
+        <div class="guide-section" id="guideSection">
+          <div class="guide-title">登录操作步骤</div>
+
+          <div class="guide-step">
+            <div class="guide-step-head">
+              <span class="guide-step-num">1</span>
+              <span>来到 Bomtoon 首页，点击右上角小人头像。</span>
+            </div>
+            <div class="guide-step-img"><img src="images/step-1.webp" alt="Bomtoon 首页" loading="lazy"></div>
+          </div>
+
+          <div class="guide-step">
+            <div class="guide-step-head">
+              <span class="guide-step-num">2</span>
+              <span>点击「登录」。</span>
+            </div>
+            <div class="guide-step-img"><img src="images/step-2.webp" alt="登录页面" loading="lazy"></div>
+          </div>
+
+          <div class="guide-step">
+            <div class="guide-step-head">
+              <span class="guide-step-num">3</span>
+              <span>在输入框填写给出的邮箱和密码，上面是邮箱，下面是密码。</span>
+            </div>
+            <div class="guide-step-img"><img src="images/step-3.webp" alt="填写邮箱和密码" loading="lazy"></div>
+          </div>
+
+          <div class="guide-step">
+            <div class="guide-step-head">
+              <span class="guide-step-num">4</span>
+              <span>填写完成后点击紫色的登录按钮。</span>
+            </div>
+            <div class="guide-step-img"><img src="images/step-3.webp" alt="点击登录按钮" loading="lazy"></div>
+          </div>
+
+          <div class="guide-step">
+            <div class="guide-step-head">
+              <span class="guide-step-num">5</span>
+              <span>成功进入账号。</span>
+            </div>
+            <div class="guide-step-img"><img src="images/step-4.webp" alt="登录成功" loading="lazy"></div>
+          </div>
+        </div>
       </section>
     </section>
 
