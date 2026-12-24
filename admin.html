@@ -140,6 +140,8 @@
   .mini-viewed { background: #eff6ff; color: #1d4ed8; }
   .mini-unviewed { background: #f8fafc; color: #64748b; border: 1px solid #e2e8f0; }
   .received-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-bottom: 12px; }
+  .received-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .received-list.collapsed { display: none; }
   .received-count { font-size: 13px; color: var(--txt-dim); }
   .received-list { display: flex; flex-direction: column; gap: 10px; }
   .received-item { border: 1px solid #d9e2ec; border-radius: 8px; padding: 12px; background: #fbfdff; }
@@ -209,9 +211,12 @@
       </div>
       <div class="received-row">
         <div class="received-count" id="receivedCount">共 0 条提交记录</div>
-        <button class="btn btn-light" type="button" id="refreshReceivedBtn">
-          <span class="refresh-loading"><span class="refresh-spinner"></span><span class="refresh-label">刷新提交信息</span></span>
-        </button>
+        <div class="received-actions">
+          <button class="btn btn-gray" type="button" id="collapseReceivedBtn">收起</button>
+          <button class="btn btn-light" type="button" id="refreshReceivedBtn">
+            <span class="refresh-loading"><span class="refresh-spinner"></span><span class="refresh-label">刷新提交信息</span></span>
+          </button>
+        </div>
       </div>
       <div class="received-list" id="receivedList">
         <div class="empty">还没有提交记录。</div>
@@ -395,6 +400,7 @@ var state = {
   pollTimer: null,
   receivedPollTimer: null,
   receivedRefreshing: false,
+  receivedCollapsed: false,
   lastSyncAt: null,
   generatedPasswords: []
 };
@@ -718,6 +724,10 @@ $('clearSearchBtn').addEventListener('click', function () {
   renderRecords();
 });
 $('refreshBtn').addEventListener('click', loadRecords);
+$('collapseReceivedBtn').addEventListener('click', function () {
+  state.receivedCollapsed = !state.receivedCollapsed;
+  applyReceivedCollapsed();
+});
 $('refreshReceivedBtn').addEventListener('click', function () {
   if (state.receivedRefreshing) return;
   loadReceived({ silent: false, manual: true });
@@ -992,6 +1002,7 @@ function renderReceived() {
       '<div class="received-field"><span class="k">密码</span><span class="v">' + password + '</span><button class="received-copy" type="button" data-copy="' + escapeHtml(r.password || '') + '">复制</button></div>' +
     '</div>';
   }).join('');
+  applyReceivedCollapsed();
 }
 
 function setReceivedRefreshing(on) {
@@ -1002,6 +1013,14 @@ function setReceivedRefreshing(on) {
   btn.classList.toggle('refreshing', on);
   var label = btn.querySelector('.refresh-label');
   if (label) label.textContent = on ? '正在查询…' : '刷新提交信息';
+}
+
+function applyReceivedCollapsed() {
+  var list = $('receivedList');
+  var btn = $('collapseReceivedBtn');
+  if (!list || !btn) return;
+  list.classList.toggle('collapsed', state.receivedCollapsed);
+  btn.textContent = state.receivedCollapsed ? '展开' : '收起';
 }
 
 async function loadReceived(options) {
