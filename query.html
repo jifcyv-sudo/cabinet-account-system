@@ -223,9 +223,13 @@
     }
 
     .verify-hint.error {
+      padding: 4px 2px 0;
+      background: transparent;
+      border: 0;
+      border-radius: 0;
       color: var(--error);
-      background: var(--error-bg);
-      border-color: #fecdca;
+      font-size: 12px;
+      line-height: 1.45;
     }
 
     .verify-hint.warning {
@@ -932,7 +936,7 @@
           return {
             code: 'verify_not_found',
             type: 'error',
-            text: '卡密不存在，请检查密钥是否输入正确。'
+            text: '卡密无效或已使用'
           };
         }
 
@@ -946,23 +950,14 @@
           return {
             code: 'verify_used',
             type: 'error',
-            text: '密钥已使用，不能再次查询。'
+            text: '卡密无效或已使用'
           };
         }
         if (status === 'banned') {
-          if (isBanActive(record)) {
-            var reason = record.ban_reason ? '，原因：' + record.ban_reason : '';
-            var until = record.banned_until ? '，解封时间：' + formatTime(record.banned_until) : '，永久封禁';
-            return {
-              code: 'verify_banned',
-              type: 'error',
-              text: '密钥已被封禁' + until + reason + '。'
-            };
-          }
           return {
-            code: 'verify_banned_expired',
+            code: 'verify_banned',
             type: 'error',
-            text: '密钥封禁已到期，但状态尚未恢复，请联系管理员处理。'
+            text: '卡密已被永久封禁'
           };
         }
         if (status === 'taken') {
