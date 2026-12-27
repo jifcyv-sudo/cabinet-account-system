@@ -44,6 +44,40 @@
 
     .subtitle { color: var(--muted); font-size: 14.5px; line-height: 1.65; }
 
+    .forward-notice {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 7px;
+      width: fit-content;
+      max-width: 100%;
+      margin: 12px auto 0;
+      padding: 8px 12px;
+      border: 1px solid rgba(37, 99, 235, .14);
+      border-radius: 999px;
+      background: rgba(255, 255, 255, .72);
+      color: #475467;
+      font-size: 12.5px;
+      line-height: 1.5;
+      text-align: left;
+    }
+
+    .forward-notice svg {
+      width: 16px;
+      height: 16px;
+      flex: 0 0 auto;
+      color: var(--primary);
+    }
+
+    @media (max-width: 380px) {
+      .forward-notice {
+        align-items: flex-start;
+        border-radius: 14px;
+      }
+
+      .forward-notice svg { margin-top: 2px; }
+    }
+
     .card {
       background: var(--card);
       border: 1px solid rgba(228, 231, 236, .9);
@@ -388,6 +422,14 @@
     <section class="hero">
       <h1>账号查询</h1>
       <p class="subtitle">请输入柜子密钥，并选择对应柜号。系统只会返回该密钥与柜号匹配的账号数据。</p>
+      <div class="forward-notice" role="note">
+        <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M11 5 6 9H2v6h4l5 4V5z"></path>
+          <path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path>
+          <path d="M19.07 4.93a10 10 0 0 1 0 14.14"></path>
+        </svg>
+        <span>该平台为成品号平台，如有他人需要，记得转发。</span>
+      </div>
     </section>
 
     <section class="card">
