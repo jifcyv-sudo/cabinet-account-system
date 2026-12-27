@@ -204,38 +204,28 @@
     .ghost-btn:hover { background: #e4e7ec; }
 
     .verify-hint {
-      padding: 8px 10px;
-      border-radius: 10px;
-      background: #f8fafc;
-      border: 1px solid var(--line);
-    }
-
-    .verify-hint.checking {
-      color: var(--primary-dark);
-      background: #eff6ff;
-      border-color: #bfdbfe;
-    }
-
-    .verify-hint.success {
-      color: var(--success);
-      background: var(--success-bg);
-      border-color: #abefc6;
-    }
-
-    .verify-hint.error {
       padding: 4px 2px 0;
+      border-radius: 0;
       background: transparent;
       border: 0;
-      border-radius: 0;
-      color: var(--error);
       font-size: 12px;
       line-height: 1.45;
     }
 
+    .verify-hint.checking {
+      color: var(--primary-dark);
+    }
+
+    .verify-hint.success {
+      color: var(--success);
+    }
+
+    .verify-hint.error {
+      color: var(--error);
+    }
+
     .verify-hint.warning {
       color: var(--warning);
-      background: var(--warning-bg);
-      border-color: #fedf89;
     }
 
     .spinner {
@@ -433,7 +423,7 @@
           <path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path>
           <path d="M19.07 4.93a10 10 0 0 1 0 14.14"></path>
         </svg>
-        <span>该网址为成品号平台，如有他人需要，记得转发。</span>
+        <span>该网址为成品号平台如有他人需要记得转发</span>
       </div>
     </section>
 
@@ -988,8 +978,8 @@
           code: 'verify_valid',
           type: 'success',
           text: cabinetNo
-            ? '校验通过：卡密存在，柜号匹配，当前可以查询。'
-            : '卡密存在，状态可用；请选择柜号后核对。'
+            ? '卡密有效'
+            : '卡密有效请选择柜号'
         };
       }
 
