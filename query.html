@@ -43,7 +43,7 @@
 
     h1 { font-size: 26px; line-height: 1.25; letter-spacing: .5px; margin-bottom: 10px; color: var(--text); }
 
-    .subtitle { color: var(--muted); font-size: 14.5px; line-height: 1.7; }
+    .subtitle { color: var(--muted); font-size: 14px; line-height: 1.6; white-space: nowrap; }
 
     .card {
       background: var(--card);
@@ -53,7 +53,7 @@
       padding: 26px 22px 24px;
     }
 
-    .field { margin-bottom: 18px; }
+    .field { margin-bottom: 14px; }
 
     .field-label {
       display: block;
@@ -124,7 +124,7 @@
 
     .hint { margin-top: 9px; font-size: 12.5px; color: var(--muted); line-height: 1.55; }
 
-    .actions { display: flex; gap: 10px; margin-top: 22px; }
+    .actions { display: flex; gap: 10px; margin-top: 4px; }
 
     button {
       font-family: inherit;
@@ -138,13 +138,13 @@
     .primary-btn {
       flex: 1;
       width: 100%;
-      height: 52px;
-      border-radius: 14px;
+      height: 46px;
+      border-radius: 10px;
       background: var(--disabled);
       color: #fff;
-      font-size: 17px;
-      font-weight: 700;
-      letter-spacing: .04em;
+      font-size: 16px;
+      font-weight: 600;
+      letter-spacing: .02em;
       display: inline-flex;
       align-items: center;
       justify-content: center;
@@ -381,6 +381,7 @@
       body { padding: 20px 12px 36px; }
       .card { padding: 18px; }
       h1 { font-size: 23px; }
+      .subtitle { white-space: normal; font-size: 12.5px; }
       .data-row { grid-template-columns: 82px 1fr; }
     }
   </style>
@@ -390,7 +391,7 @@
     <section class="card">
       <header class="hero">
         <h1>账号查询</h1>
-        <p class="subtitle">输入卡密和号码，确认后提交<br>系统会返回对应数据</p>
+        <p class="subtitle">输入卡密和号码，确认后提交系统会返回对应数据</p>
       </header>
 
       <form id="queryForm" novalidate>
