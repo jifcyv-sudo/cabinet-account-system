@@ -55,22 +55,47 @@
 
     .field { margin-bottom: 14px; }
 
+    .field-label-row {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 7px;
+    }
+
     .field-label {
       display: block;
       font-size: 13px;
       font-weight: 400;
-      margin-bottom: 7px;
       color: #4d564f;
     }
 
+    .field-tip {
+      flex: none;
+      font-size: 12px;
+      font-weight: 400;
+      color: #98a2b3;
+      white-space: nowrap;
+    }
+
+    .field-error {
+      display: block;
+      margin-top: 6px;
+      font-size: 12px;
+      line-height: 1.4;
+      color: #d6453f;
+    }
+
+    .field-error[hidden] { display: none; }
+
     .input-wrap { position: relative; }
 
-    input, select {
+    input {
       width: 100%;
-      height: 52px;
+      height: 44px;
       border: 1px solid var(--line);
-      border-radius: 14px;
-      padding: 0 14px;
+      border-radius: 11px;
+      padding: 0 13px;
       font-size: 15px;
       color: var(--text);
       background: #fcfdfc;
@@ -79,31 +104,13 @@
       transition: border-color .06s ease, box-shadow .06s ease, background .06s ease;
     }
 
-    select {
-      appearance: none;
-      -webkit-appearance: none;
-      padding-right: 42px;
-      cursor: pointer;
-    }
-
-    select + .select-arrow {
-      position: absolute;
-      right: 14px;
-      top: 50%;
-      transform: translateY(-50%);
-      width: 18px;
-      height: 18px;
-      stroke: #98a2b3;
-      pointer-events: none;
-    }
-
-    input:focus, select:focus {
+    input:focus {
       border-color: var(--primary);
       background: #fff;
       box-shadow: 0 0 0 4px var(--primary-ring);
     }
 
-    input.invalid, select.invalid {
+    input.invalid {
       border-color: #d6453f;
       box-shadow: 0 0 0 4px rgba(214, 69, 63, .14);
     }
@@ -404,15 +411,14 @@
         </div>
 
         <div class="field">
-          <label class="field-label" for="cabinetNo">号码</label>
-          <div class="input-wrap">
-            <select id="cabinetNo">
-              <option value="">请选择号码</option>
-            </select>
-            <svg class="select-arrow" viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <path d="m6 9 6 6 6-6"></path>
-            </svg>
+          <div class="field-label-row">
+            <label class="field-label" for="cabinetNo">号码</label>
+            <span class="field-tip">请在 1~10 数字内输入一个数字</span>
           </div>
+          <div class="input-wrap">
+            <input id="cabinetNo" type="text" inputmode="numeric" autocomplete="off" spellcheck="false" maxlength="3">
+          </div>
+          <p class="field-error" id="cabinetError" hidden>超出数字范围</p>
         </div>
 
         <div class="actions">
@@ -524,7 +530,8 @@
 
       var form = document.getElementById('queryForm');
       var keyInput = document.getElementById('secretKey');
-      var cabinetSelect = document.getElementById('cabinetNo');
+      var cabinetInput = document.getElementById('cabinetNo');
+      var cabinetError = document.getElementById('cabinetError');
       var queryBtn = document.getElementById('queryBtn');
       var queryBtnText = document.getElementById('queryBtnText');
       var loadingSpinner = document.getElementById('loadingSpinner');
@@ -613,24 +620,38 @@
           ' ' + pad(d.getHours()) + ':' + pad(d.getMinutes());
       }
 
-      function renderCabinetOptions() {
-        var current = cabinetSelect.value;
-        cabinetSelect.innerHTML = '<option value="">请选择号码</option>';
+      var CABINET_PATTERN = /^([1-9]|10)$/;
 
-        CONFIG.CABINET_OPTIONS.forEach(function (no) {
-          var option = document.createElement('option');
-          option.value = String(no);
-          option.textContent = '号码 ' + no;
-          cabinetSelect.appendChild(option);
-        });
+      function isCabinetValid(value) {
+        return CABINET_PATTERN.test(String(value == null ? '' : value).trim());
+      }
 
-        if (current && CONFIG.CABINET_OPTIONS.map(String).indexOf(current) !== -1) {
-          cabinetSelect.value = current;
+      function validateCabinetInput() {
+        var raw = cabinetInput.value.trim();
+
+        if (!raw) {
+          cabinetInput.classList.remove('invalid');
+          cabinetError.hidden = true;
+          cabinetError.textContent = '';
+          return false;
         }
+
+        if (isCabinetValid(raw)) {
+          cabinetInput.classList.remove('invalid');
+          cabinetError.hidden = true;
+          cabinetError.textContent = '';
+          return true;
+        }
+
+        cabinetInput.classList.add('invalid');
+        cabinetError.textContent = '超出数字范围';
+        cabinetError.hidden = false;
+        return false;
       }
 
       function getCabinetValue() {
-        return cabinetSelect.value.trim();
+        var raw = cabinetInput.value.trim();
+        return isCabinetValid(raw) ? raw : '';
       }
 
       function renderStatusBadges(record) {
@@ -937,7 +958,7 @@
           type: 'success',
           text: cabinetNo
             ? '卡密有效'
-            : '卡密有效请选择号码'
+            : '卡密有效请输入号码'
         };
       }
 
@@ -974,10 +995,11 @@
         cancelAutoVerify();
 
         var key = keyInput.value.trim();
+        var rawCabinet = cabinetInput.value.trim();
         var cabinetNo = getCabinetValue();
 
         keyInput.classList.remove('invalid');
-        cabinetSelect.classList.remove('invalid');
+        cabinetInput.classList.remove('invalid');
 
         if (!key) {
           keyInput.classList.add('invalid');
@@ -986,9 +1008,16 @@
           return;
         }
 
+        if (!rawCabinet) {
+          cabinetInput.classList.add('invalid');
+          cabinetInput.focus();
+          showMessage('error', '请输入号码。');
+          return;
+        }
+
         if (!cabinetNo) {
-          cabinetSelect.classList.add('invalid');
-          showMessage('error', '请选择号码。');
+          validateCabinetInput();
+          cabinetInput.focus();
           return;
         }
 
@@ -1160,9 +1189,11 @@
         keyInput.value = '';
         keyInput.readOnly = false;
         keyInput.classList.remove('is-locked');
-        cabinetSelect.value = '';
+        cabinetInput.value = '';
         keyInput.classList.remove('invalid');
-        cabinetSelect.classList.remove('invalid');
+        cabinetInput.classList.remove('invalid');
+        cabinetError.hidden = true;
+        cabinetError.textContent = '';
         hideMessage();
         hideResult();
         resetVerifyHint();
@@ -1173,7 +1204,6 @@
       // 刷新或重新打开页面时不恢复上次输入，卡密和号码保持空白。
       try { localStorage.removeItem(CONFIG.STORAGE_KEY); } catch (e) {}
 
-      renderCabinetOptions();
       clearAll();
       loadGlobalNote();
       form.addEventListener('submit', handleQuery);
@@ -1181,8 +1211,10 @@
         keyInput.classList.remove('invalid');
         scheduleAutoVerify();
       });
-      cabinetSelect.addEventListener('change', function () {
-        cabinetSelect.classList.remove('invalid');
+      cabinetInput.addEventListener('input', function () {
+        var filtered = cabinetInput.value.replace(/\D/g, '');
+        if (filtered !== cabinetInput.value) cabinetInput.value = filtered;
+        validateCabinetInput();
         queryCompleted = false;
         if (keyInput.value.trim()) {
           runAutoVerify();
