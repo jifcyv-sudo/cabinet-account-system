@@ -1173,7 +1173,7 @@
         var cabinetNo = getCabinetValue();
         verifyState = 'checking';
         updateQueryButton();
-        setVerifyHint('checking', '正在后台校验卡密…');
+        setVerifyHint('checking', '校验中…');
 
         verifyRemote(key).then(function (rows) {
           if (seq !== autoVerifySeq || keyInput.value.trim() !== key) return;
