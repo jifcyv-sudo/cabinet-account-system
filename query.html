@@ -430,7 +430,7 @@
   <main class="page">
     <section class="hero">
       <h1>账号查询</h1>
-      <p class="subtitle">请输入柜子密钥，并选择对应柜号。系统只会返回该密钥与柜号匹配的账号数据。</p>
+      <p class="subtitle">请输入密钥，并选择对应柜号。系统只会返回该密钥与柜号匹配的账号数据。</p>
       <div class="forward-notice" role="note">
         <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
           <path d="M11 5 6 9H2v6h4l5 4V5z"></path>
@@ -444,12 +444,12 @@
     <section class="card">
       <form id="queryForm" novalidate>
         <div class="field">
-          <label class="field-label" for="secretKey">柜子密钥</label>
+          <label class="field-label" for="secretKey">密钥</label>
           <div class="input-wrap">
             <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <path d="M21 2l-2 2m-7.61 7.61a5.5 5.5 0 1 1-7.778 7.778 5.5 5.5 0 0 1 7.777-7.777zm0 0L15.5 7.5m0 0l3 3L22 7l-3-3m-3.5 3.5L19 4"></path>
             </svg>
-            <input id="secretKey" type="text" autocomplete="off" spellcheck="false" placeholder="请输入柜子密钥">
+            <input id="secretKey" type="text" autocomplete="off" spellcheck="false" placeholder="请输入密钥">
           </div>
           <p class="hint verify-hint" id="verifyHint" role="status" aria-live="polite" hidden></p>
         </div>
@@ -702,7 +702,7 @@
 
       var FIELD_LABELS = {
         cabinet_no: '柜号',
-        secret_key: '柜子密钥',
+        secret_key: '密钥',
         account: '账号',
         account_secret: '账号密码',
         note: '备注',
@@ -1038,7 +1038,7 @@
         if (!key) {
           keyInput.classList.add('invalid');
           keyInput.focus();
-          showMessage('error', '请输入柜子密钥。');
+          showMessage('error', '请输入密钥。');
           return;
         }
 
