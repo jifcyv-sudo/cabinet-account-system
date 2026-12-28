@@ -1079,6 +1079,8 @@
           queryCompleted = true;
           keyInput.readOnly = true;
           keyInput.classList.add('is-locked');
+          cabinetInput.readOnly = true;
+          cabinetInput.classList.add('is-locked');
           updateQueryButton();
           runAutoVerify();
           writeQueryLog({
@@ -1193,6 +1195,8 @@
         keyInput.readOnly = false;
         keyInput.classList.remove('is-locked');
         cabinetInput.value = '';
+        cabinetInput.readOnly = false;
+        cabinetInput.classList.remove('is-locked');
         keyInput.classList.remove('invalid');
         cabinetInput.classList.remove('invalid');
         cabinetError.hidden = true;
