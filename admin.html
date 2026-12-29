@@ -227,6 +227,12 @@
     background: #e8f6ef; color: #0f7a45; font-size: 11.5px; font-weight: 600; white-space: nowrap;
   }
   .generated-item code { flex: 1 1 auto; }
+  .cabinet-picked {
+    padding: 12px 14px; border: 1px dashed #cbd5e1; border-radius: 9px;
+    background: #f7fafc; color: #0f7a45; font-size: 14px; font-weight: 600;
+  }
+  .cabinet-picked.empty { color: #94a3b8; font-weight: 400; }
+  .field.invalid .cabinet-picked { border-color: var(--red); }
 </style>
 </head>
 <body>
@@ -333,22 +339,11 @@
       </div>
       <form id="addForm" novalidate>
         <div class="form-grid">
-          <div class="field">
-            <label for="addCabinetNo">柜号 *</label>
-            <select id="addCabinetNo" required>
-              <option value="">请选择 1—10 号柜</option>
-              <option value="1">1 号柜</option>
-              <option value="2">2 号柜</option>
-              <option value="3">3 号柜</option>
-              <option value="4">4 号柜</option>
-              <option value="5">5 号柜</option>
-              <option value="6">6 号柜</option>
-              <option value="7">7 号柜</option>
-              <option value="8">8 号柜</option>
-              <option value="9">9 号柜</option>
-              <option value="10">10 号柜</option>
-            </select>
-            <div class="field-error" id="addCabinetNoError">请选择柜号后再上传。</div>
+          <div class="field" id="cabinetField">
+            <label>柜号 *</label>
+            <div class="cabinet-picked empty" id="cabinetPicked">尚未选择，请在上方「批量生成卡密」里点选中的卡密</div>
+            <input type="hidden" id="addCabinetNo" value="">
+            <div class="field-error" id="addCabinetNoError">请先在上方批量生成卡密里选中一条。</div>
           </div>
           <div class="field">
             <label for="addSecretKey">柜子密钥 *</label>
@@ -551,7 +546,7 @@ function renderLogs(){
   var i=Number(t.getAttribute("data-select-index")),item=state.generatedPasswords[i];
   if(!item)return;
   var cabSel=$("addCabinetNo");
-  if(cabSel&&item.cabinet){cabSel.value=String(item.cabinet);setAddFieldError("addCabinetNo","");}
+  if(cabSel&&item.cabinet){cabSel.value=String(item.cabinet);setAddFieldError("addCabinetNo","");applyPickedCabinet(item.cabinet);}
   var keyInput=$("addSecretKey");
   if(keyInput){keyInput.value=item.key;setAddFieldError("addSecretKey","");keyInput.focus();}
   toast("已选中 "+item.cabinet+" 号柜卡密");
@@ -587,7 +582,14 @@ $("genBtn").addEventListener("click",function(){
   toast("已生成 "+n+" 个 "+cab+" 号柜卡密");
   setTimeout(function(){if(btn)btn.disabled=false;},400);
 });
-function setAddFieldError(id,message){var input=$(id),field=input&&input.closest(".field"),error=$(id+"Error");if(!field)return;if(message){field.classList.add("invalid");if(error)error.textContent=message}else{field.classList.remove("invalid");if(error)error.textContent=""}}function validateAddForm(n){var checks=[["addCabinetNo",n.cabinet_no,"请选择柜号后再上传。"],["addSecretKey",n.secret_key,"请生成并选择卡密，或手动输入柜子密钥。"],["addAccount",n.account,"请填写邮箱后再上传。"],["addAccountSecret",n.account_secret,"请填写密码后再上传。"]],first=null;checks.forEach(function(c){var message=!c[1]?c[2]:"";if(c[0]==="addAccount"&&c[1]&&!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(c[1]))message="邮箱格式不正确，请检查后再上传。";setAddFieldError(c[0],message);if(message&&!first)first=$(c[0])});if(first){var tip=first.id==="addCabinetNo"?"请选择柜号后再上传。":first.id==="addSecretKey"?"请先生成并选择卡密，或手动输入密钥。":first.id==="addAccount"?"请填写正确的邮箱后再上传。":"请填写密码后再上传。";toast(tip);first.focus();return false}return true}["addCabinetNo","addSecretKey","addAccount","addAccountSecret"].forEach(function(id){$(id).addEventListener("input",function(){setAddFieldError(id,"")});$(id).addEventListener("change",function(){setAddFieldError(id,"")})}),$("addForm").addEventListener("reset",function(){setTimeout(function(){applyNoteLockState();["addCabinetNo","addSecretKey","addAccount","addAccountSecret"].forEach(function(id){setAddFieldError(id,"")})},0)}),$("addForm").addEventListener("submit",async function(e){e.preventDefault();var t=e.target.querySelector('button[type="submit"]'),a=getNoteLock(),n={cabinet_no:String($("addCabinetNo").value),secret_key:$("addSecretKey").value.trim(),account:$("addAccount").value.trim(),account_secret:$("addAccountSecret").value.trim(),note:a&&a.locked?"":getEffectiveNote($("addNote").value),status:"stored",key_used:!1,user_viewed:!1};if(validateAddForm(n)){if(!getAccessToken())return toast("登录状态已丢失，请退出后重新登录"),void showLogin();t.disabled=!0,t.textContent="保存中...";try{await supabaseRequest("/"+CONFIG.TABLE_NAME,{method:"POST",headers:{Prefer:"return=representation"},body:JSON.stringify(n)}),toast("已保存到柜子数据库"),e.target.reset(),applyNoteLockState(),state.generatedPasswords=[],renderGeneratedPasswords(),await loadRecords({silent:!0})}catch(e){var s=getAccessToken()?"当前为登录用户请求":"当前为匿名请求";toast("保存失败："+e.message+"（"+s+"）")}finally{t.disabled=!1,t.textContent="保存到柜子"}}}),$("logsBody").addEventListener("click",function(e){var t=e.target.closest('button[data-log-action="delete"]');if(t){var a=t.getAttribute("data-id");openConfirmModal("删除查询日志","确认删除这条查询日志吗？此操作只删除日志，不影响柜子账号数据。",async function(){try{await supabaseRequest("/"+CONFIG.LOG_TABLE_NAME+buildQuery({id:"eq."+a}),{method:"DELETE",headers:{Prefer:"return=representation"}}),toast("日志已删除"),await loadLogs()}catch(e){toast("日志删除失败："+e.message)}})}}),$("logsBody").addEventListener("click",function(e){var t=e.target.closest("[data-ua]");if(!t)return;var u=t.getAttribute("data-ua")||"";openModal("设备信息原文",'<div class="ua-raw">'+escapeHtml(u)+'</div><div class="ua-raw-tip">识别结果：'+escapeHtml(parseUA(u))+"</div>")}),$("recordsBody").addEventListener("click",function(e){var t=e.target.closest("button[data-action]");if(t){var a=t.getAttribute("data-id"),n=t.getAttribute("data-action"),s=state.records.find(function(e){return String(e.id)===String(a)});s&&("ban"===n&&openBanModal(s),"unban"===n&&openConfirmModal("used"===s.status?"重新启用密钥":"解封密钥","used"===s.status?"确认重新启用柜号 "+s.cabinet_no+" 的密钥吗？启用后可再次查询。":"确认解封柜号 "+s.cabinet_no+" 的密钥吗？",async function(){try{await supabaseRequest("/"+CONFIG.TABLE_NAME+buildQuery({id:"eq."+a}),{method:"PATCH",headers:{Prefer:"return=representation"},body:JSON.stringify({status:"stored",banned_until:null,ban_reason:null,key_used:!1,key_used_at:null,user_viewed:!1,viewed_at:null})}),toast("used"===s.status?"已重新启用":"已解封"),await loadRecords({silent:!0})}catch(e){toast("操作失败："+e.message)}}),"take"===n&&openConfirmModal("标记为已取出","确认将柜号 "+s.cabinet_no+" 的账号标记为已取出吗？",async function(){try{await supabaseRequest("/"+CONFIG.TABLE_NAME+buildQuery({id:"eq."+a}),{method:"PATCH",headers:{Prefer:"return=representation"},body:JSON.stringify({status:"taken"})}),toast("已标记为取出"),await loadRecords({silent:!0})}catch(e){toast("取出失败："+e.message)}}),"delete"===n&&openConfirmModal("删除记录","确认删除柜号 "+s.cabinet_no+" 的记录吗？此操作需要二次确认。",async function(){try{await supabaseRequest("/"+CONFIG.TABLE_NAME+buildQuery({id:"eq."+a}),{method:"DELETE",headers:{Prefer:"return=representation"}}),toast("已删除"),await loadRecords({silent:!0})}catch(e){toast("删除失败："+e.message)}}),"edit"===n&&openEditModal(s))}}),$("logoutBtn").addEventListener("click",stopRealtime),function(){applyNoteLockState();var e=getSession();isSessionValid(e)?(state.admin=e,showAdmin(),loadRecords({silent:!0}),loadReceived({silent:!0}),startRealtime()):(clearSession(),showLogin()),loadGlobalNoteLock()}();
+function applyPickedCabinet(cab){
+  var box=$("cabinetPicked"),h=$("addCabinetNo");
+  if(h)h.value=cab?String(cab):"";
+  if(!box)return;
+  if(cab){box.textContent=String(cab)+" 号柜";box.classList.remove("empty");}
+  else{box.textContent="尚未选择，请在上方「批量生成卡密」里点选中的卡密";box.classList.add("empty");}
+}
+function setAddFieldError(id,message){var input=$(id),field=input&&input.closest(".field"),error=$(id+"Error");if(!field)return;if(message){field.classList.add("invalid");if(error)error.textContent=message}else{field.classList.remove("invalid");if(error)error.textContent=""}}function validateAddForm(n){var checks=[["addCabinetNo",n.cabinet_no,"请先在上方批量生成卡密里选中一条。"],["addSecretKey",n.secret_key,"请生成并选择卡密，或手动输入柜子密钥。"],["addAccount",n.account,"请填写邮箱后再上传。"],["addAccountSecret",n.account_secret,"请填写密码后再上传。"]],first=null;checks.forEach(function(c){var message=!c[1]?c[2]:"";if(c[0]==="addAccount"&&c[1]&&!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(c[1]))message="邮箱格式不正确，请检查后再上传。";setAddFieldError(c[0],message);if(message&&!first)first=$(c[0])});if(first){var tip=first.id==="addCabinetNo"?"请先在上方批量生成卡密里选中一条。":first.id==="addSecretKey"?"请先生成并选择卡密，或手动输入密钥。":first.id==="addAccount"?"请填写正确的邮箱后再上传。":"请填写密码后再上传。";toast(tip);first.focus();return false}return true}["addCabinetNo","addSecretKey","addAccount","addAccountSecret"].forEach(function(id){$(id).addEventListener("input",function(){setAddFieldError(id,"")});$(id).addEventListener("change",function(){setAddFieldError(id,"")})}),$("addForm").addEventListener("reset",function(){setTimeout(function(){applyNoteLockState();applyPickedCabinet("");["addCabinetNo","addSecretKey","addAccount","addAccountSecret"].forEach(function(id){setAddFieldError(id,"")})},0)}),$("addForm").addEventListener("submit",async function(e){e.preventDefault();var t=e.target.querySelector('button[type="submit"]'),a=getNoteLock(),n={cabinet_no:String($("addCabinetNo").value),secret_key:$("addSecretKey").value.trim(),account:$("addAccount").value.trim(),account_secret:$("addAccountSecret").value.trim(),note:a&&a.locked?"":getEffectiveNote($("addNote").value),status:"stored",key_used:!1,user_viewed:!1};if(validateAddForm(n)){if(!getAccessToken())return toast("登录状态已丢失，请退出后重新登录"),void showLogin();t.disabled=!0,t.textContent="保存中...";try{await supabaseRequest("/"+CONFIG.TABLE_NAME,{method:"POST",headers:{Prefer:"return=representation"},body:JSON.stringify(n)}),toast("已保存到柜子数据库"),e.target.reset(),applyPickedCabinet(""),applyNoteLockState(),state.generatedPasswords=[],renderGeneratedPasswords(),await loadRecords({silent:!0})}catch(e){var s=getAccessToken()?"当前为登录用户请求":"当前为匿名请求";toast("保存失败："+e.message+"（"+s+"）")}finally{t.disabled=!1,t.textContent="保存到柜子"}}}),$("logsBody").addEventListener("click",function(e){var t=e.target.closest('button[data-log-action="delete"]');if(t){var a=t.getAttribute("data-id");openConfirmModal("删除查询日志","确认删除这条查询日志吗？此操作只删除日志，不影响柜子账号数据。",async function(){try{await supabaseRequest("/"+CONFIG.LOG_TABLE_NAME+buildQuery({id:"eq."+a}),{method:"DELETE",headers:{Prefer:"return=representation"}}),toast("日志已删除"),await loadLogs()}catch(e){toast("日志删除失败："+e.message)}})}}),$("logsBody").addEventListener("click",function(e){var t=e.target.closest("[data-ua]");if(!t)return;var u=t.getAttribute("data-ua")||"";openModal("设备信息原文",'<div class="ua-raw">'+escapeHtml(u)+'</div><div class="ua-raw-tip">识别结果：'+escapeHtml(parseUA(u))+"</div>")}),$("recordsBody").addEventListener("click",function(e){var t=e.target.closest("button[data-action]");if(t){var a=t.getAttribute("data-id"),n=t.getAttribute("data-action"),s=state.records.find(function(e){return String(e.id)===String(a)});s&&("ban"===n&&openBanModal(s),"unban"===n&&openConfirmModal("used"===s.status?"重新启用密钥":"解封密钥","used"===s.status?"确认重新启用柜号 "+s.cabinet_no+" 的密钥吗？启用后可再次查询。":"确认解封柜号 "+s.cabinet_no+" 的密钥吗？",async function(){try{await supabaseRequest("/"+CONFIG.TABLE_NAME+buildQuery({id:"eq."+a}),{method:"PATCH",headers:{Prefer:"return=representation"},body:JSON.stringify({status:"stored",banned_until:null,ban_reason:null,key_used:!1,key_used_at:null,user_viewed:!1,viewed_at:null})}),toast("used"===s.status?"已重新启用":"已解封"),await loadRecords({silent:!0})}catch(e){toast("操作失败："+e.message)}}),"take"===n&&openConfirmModal("标记为已取出","确认将柜号 "+s.cabinet_no+" 的账号标记为已取出吗？",async function(){try{await supabaseRequest("/"+CONFIG.TABLE_NAME+buildQuery({id:"eq."+a}),{method:"PATCH",headers:{Prefer:"return=representation"},body:JSON.stringify({status:"taken"})}),toast("已标记为取出"),await loadRecords({silent:!0})}catch(e){toast("取出失败："+e.message)}}),"delete"===n&&openConfirmModal("删除记录","确认删除柜号 "+s.cabinet_no+" 的记录吗？此操作需要二次确认。",async function(){try{await supabaseRequest("/"+CONFIG.TABLE_NAME+buildQuery({id:"eq."+a}),{method:"DELETE",headers:{Prefer:"return=representation"}}),toast("已删除"),await loadRecords({silent:!0})}catch(e){toast("删除失败："+e.message)}}),"edit"===n&&openEditModal(s))}}),$("logoutBtn").addEventListener("click",stopRealtime),function(){applyNoteLockState();var e=getSession();isSessionValid(e)?(state.admin=e,showAdmin(),loadRecords({silent:!0}),loadReceived({silent:!0}),startRealtime()):(clearSession(),showLogin()),loadGlobalNoteLock()}();
 </script>
 </body>
 </html>
