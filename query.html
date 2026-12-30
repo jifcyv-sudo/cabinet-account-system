@@ -4,6 +4,17 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Bomtoon成品账号</title>
+<script>
+  (function () {
+    try {
+      var raw = localStorage.getItem('cabinet_maint_cache_v1');
+      var o = raw ? JSON.parse(raw) : null;
+      if (o && typeof o.on === 'boolean' && Date.now() - o.at < 1800000) {
+        document.documentElement.setAttribute('data-maint-init', o.on ? 'on' : 'off');
+      }
+    } catch (e) {}
+  })();
+</script>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; }
 
@@ -572,6 +583,8 @@
     }
 
     /* ===== 站点维护遮罩 ===== */
+    html[data-maint-init="off"] #maintOverlay { display: none !important; }
+
     .maint-overlay {
       position: fixed;
       inset: 0;
@@ -1549,6 +1562,7 @@
       var maintHideTimer = null;
 
       function setMaintState(state) {
+            document.documentElement.removeAttribute('data-maint-init');
         var overlay = document.getElementById('maintOverlay');
         if (!overlay) return;
         if (state === 'hidden') {
@@ -1566,7 +1580,11 @@
         document.documentElement.style.overflow = 'hidden';
       }
 
-      function scheduleMaintPoll(ms) {
+      function writeMaintCache(on) {
+      try { localStorage.setItem('cabinet_maint_cache_v1', JSON.stringify({ on: !!on, at: Date.now() })); } catch (e) {}
+    }
+
+    function scheduleMaintPoll(ms) {
         if (maintTimer) clearInterval(maintTimer);
         maintTimer = setInterval(checkMaintenance, ms);
       }
@@ -1612,12 +1630,13 @@
         // 快路径：任一来源先确认“维修中”就立刻盖住页面，不必等另一个
         fileP.then(function (file) {
           if (settled || !file || file === MAINT_TIMEOUT) return;
-          if (file.query === true) { settled = true; setMaintState('maint'); }
+          if (file.query === true) { settled = true; setMaintState('maint'); writeMaintCache(true); }
         });
         dbP.then(function (db) {
           if (settled || db !== true) return;
           settled = true;
           setMaintState('maint');
+          writeMaintCache(true);
         });
 
         return Promise.all([fileP, dbP]).then(function (res) {
@@ -1630,7 +1649,9 @@
             scheduleMaintPoll(5000);
             return;
           }
-          applyMaintenance((file && file.query === true) || db === true);
+          var on = (file && file.query === true) || db === true;
+          applyMaintenance(on);
+          writeMaintCache(on);
           scheduleMaintPoll(15000);
         });
       }
