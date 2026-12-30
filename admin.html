@@ -297,6 +297,18 @@
 .ban-code { flex: none; font-family: ui-monospace, Menlo, monospace; font-size: 15px; font-weight: 700; letter-spacing: .12em; color: var(--red); background: var(--red-light); padding: 4px 9px; border-radius: 6px; }
 .ban-meta { flex: 1; min-width: 0; font-size: 12px; color: var(--txt-dim); line-height: 1.55; word-break: break-all; }
 .ban-unban { flex: none; padding: 6px 12px; font-size: 12.5px; }
+.ban-search { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 10px; }
+.ban-search input {
+  flex: 1; min-width: 0; min-height: 40px; padding: 9px 12px; font-size: 14px;
+  border: 1px solid #cbd5e1; border-radius: 7px; background: #fff; color: var(--txt);
+  text-transform: uppercase; letter-spacing: .12em; font-family: ui-monospace, Menlo, monospace;
+}
+.ban-search input:focus { outline: none; border-color: var(--blue); box-shadow: 0 0 0 3px rgba(47,111,237,.12); }
+.ban-search .btn { flex: none; }
+.ban-hit { margin-bottom: 8px; }
+.ban-hit .ban-row { padding-left: 10px; padding-right: 10px; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; border-bottom: 1px solid #e2e8f0; }
+.ban-miss { font-size: 12.5px; color: var(--amber); background: var(--amber-light); border: 1px solid #f5e3c3; border-radius: 7px; padding: 9px 11px; }
+.ban-flag { flex: none; font-size: 11.5px; color: var(--green); background: var(--green-light); border: 1px solid #cdebd6; border-radius: 999px; padding: 3px 8px; }
 </style>
 </head>
 <body>
@@ -374,6 +386,12 @@
         <h3>封禁管理</h3>
         <span class="hint"><span id="banCount">0</span> 个设备被封禁</span>
       </div>
+      <div class="ban-search">
+        <input id="banSearchInput" type="text" inputmode="text" autocomplete="off" maxlength="8" placeholder="输入封禁代码，如 R7LE8">
+        <button class="btn btn-blue" type="button" id="banSearchBtn">搜索</button>
+        <button class="btn btn-light" type="button" id="banSearchClear">清空</button>
+      </div>
+      <div class="ban-hit" id="banSearchResult" hidden></div>
       <div class="ban-tools">
         <button class="btn btn-light" type="button" id="banRefreshBtn">刷新封禁列表</button>
         <span class="ban-tip">封禁为永久，按设备记；解封后该设备的不同浏览器都能立刻恢复。</span>
@@ -1449,11 +1467,79 @@ function setAddFieldError(id,message){var input=$(id),field=input&&input.closest
     }
   }
 
+  var SEL = '/device_bans?select=code,reason,ua,created_at,active';
+
+  function rowHtml(r, opts) {
+    var active = r.active !== false;
+    var btn = active
+      ? '<button class="btn btn-light ban-unban" type="button" data-code="' + escapeHtml(r.code) + '">解封</button>'
+      : '<span class="ban-flag">已解封</span>';
+    return '<div class="ban-row">' +
+      '<span class="ban-code">' + escapeHtml(r.code) + '</span>' +
+      '<span class="ban-meta">' + escapeHtml(formatTime(r.created_at)) + ' · ' + escapeHtml(r.reason || '未记录原因') + '</span>' +
+      btn + '</div>';
+  }
+
+  async function searchByCode() {
+    var input = document.getElementById('banSearchInput');
+    var hit = document.getElementById('banSearchResult');
+    if (!input || !hit) return;
+    var code = input.value.replace(/\s+/g, '').toUpperCase();
+    if (!code) { toast('请输入封禁代码'); input.focus(); return; }
+    hit.hidden = false;
+    hit.innerHTML = '<div class="ban-miss">正在查询 ' + escapeHtml(code) + '…</div>';
+    try {
+      var rows = await api(SEL + '&code=eq.' + encodeURIComponent(code) + '&limit=5');
+      if (!rows || !rows.length) {
+        hit.innerHTML = '<div class="ban-miss">没有找到代码 ' + escapeHtml(code) + ' 的封禁记录，请核对代码是否输错。</div>';
+        return;
+      }
+      hit.innerHTML = rows.map(function (r) { return rowHtml(r); }).join('');
+    } catch (e) {
+      hit.innerHTML = '<div class="ban-miss">查询失败：' + escapeHtml(e && e.message ? e.message : '未知错误') + '</div>';
+    }
+  }
+
+  function refreshWithCountdown() {
+    var btn = document.getElementById('banRefreshBtn');
+    if (!btn || btn.dataset.busy === '1') return;
+    btn.dataset.busy = '1';
+    btn.disabled = true;
+    var left = 3;
+    var tick = function () { btn.textContent = '刷新中… ' + left + 's'; };
+    tick();
+    loadBans();
+    var timer = setInterval(function () {
+      left--;
+      if (left > 0) { tick(); loadBans(); return; }
+      clearInterval(timer);
+      loadBans();
+      btn.dataset.busy = '';
+      btn.disabled = false;
+      btn.textContent = '刷新封禁列表';
+      toast('封禁列表已刷新');
+    }, 1000);
+  }
+
   document.addEventListener('DOMContentLoaded', function () {
     box = document.getElementById('banList');
     cnt = document.getElementById('banCount');
     var refresh = document.getElementById('banRefreshBtn');
-    if (refresh) refresh.addEventListener('click', loadBans);
+    var searchBtn = document.getElementById('banSearchBtn');
+    var searchInput = document.getElementById('banSearchInput');
+    var clearBtn = document.getElementById('banSearchClear');
+    if (refresh) refresh.addEventListener('click', refreshWithCountdown);
+    if (searchBtn) searchBtn.addEventListener('click', searchByCode);
+    if (searchInput) {
+      searchInput.addEventListener('keydown', function (e) { if (e.key === 'Enter') searchByCode(); });
+    }
+    if (clearBtn) {
+      clearBtn.addEventListener('click', function () {
+        if (searchInput) { searchInput.value = ''; searchInput.focus(); }
+        var hit = document.getElementById('banSearchResult');
+        if (hit) { hit.hidden = true; hit.innerHTML = ''; }
+      });
+    }
     if (box) {
       box.addEventListener('click', function (ev) {
         var b = ev.target && ev.target.closest ? ev.target.closest('.ban-unban') : null;
