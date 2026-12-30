@@ -912,6 +912,8 @@
         GLOBAL_NOTE_RPC: 'get_cabinet_locked_note',
         // 卡密校验函数（security definer，只能按精确卡密查询，无法列举库存）
         VERIFY_RPC: 'verify_cabinet_key',
+        // 维护状态函数（匿名已无整表读权限，只能通过它读开关）
+        MAINT_RPC: 'get_site_note',
         // 维护状态文件（与代码一起推送，改代码时可自动开关）
         MAINT_FILE: 'https://jifcyv-sudo.github.io/cabinet-account-system/maintenance.json',
         DEFAULT_NOTE: '首充有效期为24小时，如没有首充就是已到期',
@@ -1608,33 +1610,53 @@
         })]);
       }
 
+      function parseMaintNote(value) {
+        if (value && typeof value === 'object') return value;
+        if (typeof value !== 'string' || !value) return {};
+        try { return JSON.parse(value) || {}; } catch (e) { return {}; }
+      }
+
+      // 维护开关优先走数据库函数（匿名已无整表读权限），旧库自动退回按列读表
+      function fetchMaintFromDb() {
+        var base = CONFIG.API_BASE.replace(/\/+$/, '');
+        var rpcUrl = base + '/rpc/' + encodeURIComponent(CONFIG.MAINT_RPC);
+        var legacyUrl = base + '/' + encodeURIComponent(CONFIG.TABLE_NAME) +
+          '?select=note&' + encodeURIComponent(CONFIG.KEY_FIELD) + '=eq.' + encodeURIComponent(MAINT_KEY) + '&limit=1';
+        var headers = {
+          'Accept': 'application/json',
+          'apikey': CONFIG.API_KEY,
+          'Authorization': 'Bearer ' + CONFIG.API_KEY,
+          'Content-Type': 'application/json'
+        };
+        return fetch(rpcUrl, { method: 'POST', headers: headers, body: '{}', cache: 'no-store' })
+          .then(function (res) { return res.ok ? res.json() : null; })
+          .then(function (noteText) {
+            if (noteText === null || noteText === undefined) return null;
+            return parseMaintNote(noteText).query === true;
+          })
+          .catch(function () { return null; })
+          .then(function (flag) {
+            if (flag !== null) return flag;
+            return fetch(legacyUrl, { headers: headers, cache: 'no-store' })
+              .then(function (res) { return res.ok ? res.json() : null; })
+              .then(function (rows) {
+                if (!Array.isArray(rows) || !rows.length) return false;
+                return parseMaintNote(rows[0] && rows[0].note).query === true;
+              })
+              .catch(function () { return null; });
+          });
+      }
+
       // 两处来源任一开启即视为维修：仓库里的 maintenance.json（改代码时由维护方切换）+ 后台数据库开关
       function checkMaintenance() {
         var fileUrl = CONFIG.MAINT_FILE + '?t=' + Date.now();
-        var dbUrl = CONFIG.API_BASE.replace(/\/+$/, '') + '/' + encodeURIComponent(CONFIG.TABLE_NAME) +
-          '?select=note&' + encodeURIComponent(CONFIG.KEY_FIELD) + '=eq.' + encodeURIComponent(MAINT_KEY) + '&limit=1';
         var settled = false;
 
         var fileP = withTimeout(fetch(fileUrl, { cache: 'no-store' })
           .then(function (res) { return res.ok ? res.json() : null; })
           .catch(function () { return null; }), 2400);
 
-        var dbP = withTimeout(fetch(dbUrl, {
-          headers: {
-            'Accept': 'application/json',
-            'apikey': CONFIG.API_KEY,
-            'Authorization': 'Bearer ' + CONFIG.API_KEY
-          },
-          cache: 'no-store'
-        }).then(function (res) {
-          if (!res.ok) return null;
-          return res.json();
-        }).then(function (rows) {
-          if (!Array.isArray(rows) || !rows.length) return false;
-          try {
-            return JSON.parse(rows[0].note || '{}').query === true;
-          } catch (e) { return false; }
-        }).catch(function () { return null; }), 2400);
+        var dbP = withTimeout(fetchMaintFromDb(), 2400);
 
         // 快路径：任一来源先确认“维修中”就立刻盖住页面，不必等另一个
         fileP.then(function (file) {
