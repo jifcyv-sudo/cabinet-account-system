@@ -1,15 +1,16 @@
 -- ============================================================
--- 收紧匿名读取权限（防“拿 key 直接读账号密码”）
--- 用法：Supabase 后台 → SQL Editor → 整段粘贴 → Run
--- 特点：不改表结构、不删数据、不影响管理端（登录后仍是全权限）
+-- 站点防护：禁止匿名读取账号密码 / 提交记录 / 查询日志
+-- 用法：Supabase → SQL Editor → 清空原有内容 → 整段粘贴 → Run
+-- 说明：不改表结构、不删数据、不影响管理端（登录后仍可读全表）
 -- ============================================================
 
 begin;
 
--- 1) 柜内账号表：匿名只能读“校验必需”的列
---    收回整表读取后，account / account_secret 对匿名彻底不可见
+-- ① 柜内账号表：撤回整表读取（含 PUBLIC，防止角色继承绕过）
 revoke select on public.cabinet_accounts from anon;
+revoke select on public.cabinet_accounts from public;
 
+-- 只给匿名重新开放“校验必需”的这几列
 grant select (
   secret_key,
   cabinet_no,
@@ -23,14 +24,14 @@ grant select (
   note
 ) on public.cabinet_accounts to anon;
 
--- 2) 用户提交表（邮箱+密码）：匿名只允许写入，不允许读取
+-- ② 用户提交表（邮箱+密码）：匿名只许写，不许读
 revoke select on public.records from anon;
-
--- 3) 查询日志：匿名只允许写入，不允许读取
-revoke select on public.cabinet_query_logs from anon;
-
--- 4) 写入权限确保仍在（提交端、日志上报依赖它）
+revoke select on public.records from public;
 grant insert on public.records to anon;
+
+-- ③ 查询日志：匿名只许写，不许读
+revoke select on public.cabinet_query_logs from anon;
+revoke select on public.cabinet_query_logs from public;
 grant insert on public.cabinet_query_logs to anon;
 
 commit;
@@ -39,16 +40,24 @@ commit;
 notify pgrst, 'reload schema';
 
 -- ============================================================
--- 执行后自检（可选）：把下面两句单独跑，看结果
+-- 自检结果（执行后会自动出现一张表，看下面六列）
+--   anon_read_account         应为 false   ← 账号读不到
+--   anon_read_password        应为 false   ← 密码读不到
+--   anon_read_table           应为 false   ← 整表读不到
+--   anon_read_cabinet_no      应为 true    ← 校验字段仍可读
+--   anon_read_records         应为 false   ← 提交记录读不到
+--   anon_read_logs            应为 false   ← 查询日志读不到
 -- ============================================================
--- 期望：报错 permission denied for table cabinet_accounts（说明账号密码读不到了）
--- select account, account_secret from public.cabinet_accounts limit 1;
-
--- 期望：正常返回若干行（说明校验字段仍可读）
--- select secret_key, cabinet_no, status from public.cabinet_accounts limit 3;
+select
+  has_column_privilege('anon', 'public.cabinet_accounts', 'account', 'select')        as anon_read_account,
+  has_column_privilege('anon', 'public.cabinet_accounts', 'account_secret', 'select') as anon_read_password,
+  has_table_privilege ('anon', 'public.cabinet_accounts', 'select')                   as anon_read_table,
+  has_column_privilege('anon', 'public.cabinet_accounts', 'cabinet_no', 'select')     as anon_read_cabinet_no,
+  has_table_privilege ('anon', 'public.records', 'select')                            as anon_read_records,
+  has_table_privilege ('anon', 'public.cabinet_query_logs', 'select')                 as anon_read_logs;
 
 -- ============================================================
--- 万一页面出问题，回滚用（整段执行即恢复原状）
+-- 万一页面异常，执行下面四行可原样回滚
 -- ============================================================
 -- begin;
 -- grant select on public.cabinet_accounts to anon;
