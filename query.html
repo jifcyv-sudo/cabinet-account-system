@@ -1821,17 +1821,61 @@
   <script>
     // 风险网络巡检：每 3 秒轮询一次，检测出口 IP 波动；命中异常即白屏拦截并锁死全部交互
     (function () {
-      var IP_API = 'https://api64.ipify.org?format=json';   // 轻量：只回 IP，适合 3 秒一次
-      var FULL_API = 'https://ipwho.is/';                   // 完整：机房/服务商/时区，每 60 秒一次
+      // 轻量取 IP：三个源轮着用，单个被墙/被限流时自动切换
+      var IP_SOURCES = [
+        'https://api64.ipify.org?format=json',
+        'https://ipwho.is/',
+        'https://ipinfo.io/json'
+      ];
+      var FULL_API = 'https://ipwho.is/';            // 完整判定：机房/服务商/时区
+      var STORE_KEY = 'cab_net_sig_v1';               // 记住上次出口 IP，防"刷新一次就免检"
+      var WINDOW_MS = 10 * 60 * 1000;                 // 10 分钟内 IP 变了即视为异常
       var blocked = false;
       var probing = false;
       var firstIP = null;
       var fullAt = 0;
+      var srcIdx = 0;
 
       function el(id) { return document.getElementById(id); }
 
       function sameFamily(a, b) {
         return (a.indexOf(':') >= 0) === (b.indexOf(':') >= 0);
+      }
+
+      function readSig() {
+        try {
+          var raw = localStorage.getItem(STORE_KEY);
+          if (!raw) return null;
+          var o = JSON.parse(raw);
+          if (!o || !o.ip) return null;
+          return o;
+        } catch (e) { return null; }
+      }
+
+      function writeSig(ip) {
+        try { localStorage.setItem(STORE_KEY, JSON.stringify({ ip: ip, t: Date.now() })); } catch (e) {}
+      }
+
+      // 依次尝试多个 IP 源，任一成功即返回
+      function fetchIP() {
+        var order = [];
+        for (var k = 0; k < IP_SOURCES.length; k++) order.push(IP_SOURCES[(srcIdx + k) % IP_SOURCES.length]);
+
+        function attempt(i) {
+          if (i >= order.length) return Promise.resolve(null);
+          var url = order[i] + (order[i].indexOf('?') >= 0 ? '&' : '?') + 't=' + Date.now();
+          var ctrl = ('AbortController' in window) ? new AbortController() : null;
+          var t = ctrl ? setTimeout(function () { ctrl.abort(); }, 2600) : null;
+          return fetch(url, { cache: 'no-store', signal: ctrl ? ctrl.signal : undefined })
+            .then(function (r) { return r.json(); })
+            .then(function (d) {
+              if (t) clearTimeout(t);
+              if (d && d.ip) { srcIdx = (srcIdx + i) % IP_SOURCES.length; return d.ip; }
+              return attempt(i + 1);
+            })
+            .catch(function () { if (t) clearTimeout(t); return attempt(i + 1); });
+        }
+        return attempt(0);
       }
 
       function lockEverything(g) {
@@ -1930,26 +1974,33 @@
       function tick() {
         if (blocked || probing) return;
         probing = true;
-        var ctrl = ('AbortController' in window) ? new AbortController() : null;
-        var t = ctrl ? setTimeout(function () { ctrl.abort(); }, 2500) : null;
 
-        fetch(IP_API, { cache: 'no-store', signal: ctrl ? ctrl.signal : undefined })
-          .then(function (r) { return r.json(); })
-          .then(function (d) {
-            if (t) clearTimeout(t);
-            probing = false;
-            var ip = d && d.ip;
-            if (!ip) return;
-            if (!firstIP) {
-              firstIP = ip;
-              return fullCheck(ip);
+        fetchIP().then(function (ip) {
+          probing = false;
+          if (!ip) return;   // 全部源都失败（可能断网）不误拦
+
+          if (!firstIP) {
+            firstIP = ip;
+
+            // 关键：上次访问的出口 IP 与这次不同，且时间很近 —— 说明刚切了节点/开了代理
+            var sig = readSig();
+            if (sig && sig.ip && sameFamily(sig.ip, ip) && sig.ip !== ip && (Date.now() - (sig.t || 0)) < WINDOW_MS) {
+              writeSig(ip);
+              return gate('短时间内网络出口 IP 发生变化（疑似开启 VPN 或切换节点）');
             }
-            if (ip !== firstIP && sameFamily(ip, firstIP)) {
-              return gate('访问过程中网络出口 IP 发生跳变（疑似切换节点或搭建代理）');
-            }
-            if (Date.now() - fullAt > 60000) fullCheck(ip);
-          })
-          .catch(function () { if (t) clearTimeout(t); probing = false; });  // 短暂断网不拦
+
+            writeSig(ip);
+            return fullCheck(ip);
+          }
+
+          if (ip !== firstIP && sameFamily(ip, firstIP)) {
+            writeSig(ip);
+            return gate('访问过程中网络出口 IP 发生跳变（疑似切换节点或搭建代理）');
+          }
+
+          writeSig(ip);
+          if (Date.now() - fullAt > 60000) fullCheck(ip);
+        }).catch(function () { probing = false; });
       }
 
       tick();
