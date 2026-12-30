@@ -2024,7 +2024,10 @@
         var g = el('riskGate');
         var desc = el('riskDesc');
         if (desc) desc.textContent = '系统检测到当前网络环境存在风险（' + reason + '），已立即中止本次访问。';
-        if (el('riskFoot')) el('riskFoot').textContent = '拦截时间：' + new Date().toLocaleString('zh-CN');
+        if (el('riskFoot')) {
+          var showIP = ip || firstIP || '';
+          el('riskFoot').textContent = showIP ? ('IP：' + showIP) : 'IP：未获取到';
+        }
         if (g) g.hidden = false;
 
         var input = el('secretKey');
