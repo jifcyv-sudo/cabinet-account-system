@@ -1,6 +1,6 @@
 {
-  "query": false,
-  "submit": false,
-  "updated_at": "2026-12-30T16:36:30+0800",
+  "query": true,
+  "submit": true,
+  "updated_at": "2026-12-30T16:53:04+0800",
   "note": "由管理员或维护脚本切换，true=维修中"
 }
