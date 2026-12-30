@@ -1810,23 +1810,32 @@
   </div>
 
   <script>
-    // 风险网络巡检：每 3 秒轮询一次，检测出口 IP 波动；命中异常即白屏拦截并锁死全部交互
+    // 风险网络巡检：1 秒一轮精确节拍（锚点校准，不累积漂移），检测出口 IP 波动与代理痕迹；命中即白屏拦截并锁死交互
     (function () {
-      // 轻量取 IP：三个源轮着用，单个被墙/被限流时自动切换
       var IP_SOURCES = [
         'https://api64.ipify.org?format=json',
         'https://ipwho.is/',
         'https://ipinfo.io/json'
       ];
-      var FULL_API = 'https://ipwho.is/';            // 完整判定：机房/服务商/时区
-      var STORE_KEY = 'cab_net_sig_v1';               // 记住上次出口 IP，防"刷新一次就免检"
-      var WINDOW_MS = 10 * 60 * 1000;                 // 10 分钟内 IP 变了即视为异常
+      var FULL_API = 'https://ipwho.is/';
+      var STORE_KEY = 'cab_net_sig_v1';
+      var WINDOW_MS = 10 * 60 * 1000;     // 10 分钟内出口 IP 变化视为异常
+      var PERIOD = 1000;                   // 精确 1 秒一轮
+      var PROBE_TIMEOUT = 900;             // 单源超时（毫秒）
+      var MISS_LIMIT = 5;                  // 连续 5 轮取不到 IP 才判定被截获（约 5 秒）
+      var COOLDOWN_MS = 60000;             // 被限流的源冷却 60 秒
+
       var blocked = false;
       var probing = false;
-      var failStreak = 0;   // 连续取不到 IP 的轮数（识别代理/抓包屏蔽检测接口）
       var firstIP = null;
+      var pendingIP = null;
+      var missStreak = 0;
+      var limitedAt = 0;
       var fullAt = 0;
       var srcIdx = 0;
+      var cooldown = {};
+      var anchor = 0;
+      var round = 0;
 
       function el(id) { return document.getElementById(id); }
 
@@ -1834,40 +1843,21 @@
         return (a.indexOf(':') >= 0) === (b.indexOf(':') >= 0);
       }
 
+      function hostOf(u) {
+        return u.replace(/^https?:\/\//, '').split(/[\/?]/)[0];
+      }
+
       function readSig() {
         try {
           var raw = localStorage.getItem(STORE_KEY);
           if (!raw) return null;
           var o = JSON.parse(raw);
-          if (!o || !o.ip) return null;
-          return o;
+          return (o && o.ip) ? o : null;
         } catch (e) { return null; }
       }
 
       function writeSig(ip) {
         try { localStorage.setItem(STORE_KEY, JSON.stringify({ ip: ip, t: Date.now() })); } catch (e) {}
-      }
-
-      // 依次尝试多个 IP 源，任一成功即返回
-      function fetchIP() {
-        var order = [];
-        for (var k = 0; k < IP_SOURCES.length; k++) order.push(IP_SOURCES[(srcIdx + k) % IP_SOURCES.length]);
-
-        function attempt(i) {
-          if (i >= order.length) return Promise.resolve(null);
-          var url = order[i] + (order[i].indexOf('?') >= 0 ? '&' : '?') + 't=' + Date.now();
-          var ctrl = ('AbortController' in window) ? new AbortController() : null;
-          var t = ctrl ? setTimeout(function () { ctrl.abort(); }, 2600) : null;
-          return fetch(url, { cache: 'no-store', signal: ctrl ? ctrl.signal : undefined })
-            .then(function (r) { return r.json(); })
-            .then(function (d) {
-              if (t) clearTimeout(t);
-              if (d && d.ip) { srcIdx = (srcIdx + i) % IP_SOURCES.length; return d.ip; }
-              return attempt(i + 1);
-            })
-            .catch(function () { if (t) clearTimeout(t); return attempt(i + 1); });
-        }
-        return attempt(0);
       }
 
       function lockEverything(g) {
@@ -1937,16 +1927,16 @@
         try { if (window.speechSynthesis) window.speechSynthesis.cancel(); } catch (e) {}
       }
 
-      function fullCheck(ip) {
+      function fullCheck() {
         fullAt = Date.now();
         var ctrl = ('AbortController' in window) ? new AbortController() : null;
-        var t = ctrl ? setTimeout(function () { ctrl.abort(); }, 6000) : null;
+        var t = ctrl ? setTimeout(function () { ctrl.abort(); }, 5000) : null;
 
         fetch(FULL_API, { cache: 'no-store', signal: ctrl ? ctrl.signal : undefined })
           .then(function (r) { return r.json(); })
           .then(function (d) {
             if (t) clearTimeout(t);
-            if (!d || d.success === false) return;   // 接口异常不误拦
+            if (!d || d.success === false) return;
             var conn = d.connection || {};
             var org = ((conn.org || '') + ' ' + (conn.isp || '') + ' ' + (conn.domain || '')).toLowerCase();
             var type = (conn.type || '').toLowerCase();
@@ -1962,58 +1952,124 @@
           .catch(function () { if (t) clearTimeout(t); });
       }
 
-      // 每 3 秒一轮：看出口 IP 是否波动；稳定则每 60 秒做一次完整归属判定
+      // 依次尝试多个源；区分"被限流(429/403)"与"被拦截(网络错误)"，避免误判
+      function fetchIP() {
+        var order = [];
+        for (var k = 0; k < IP_SOURCES.length; k++) order.push(IP_SOURCES[(srcIdx + k) % IP_SOURCES.length]);
+
+        function attempt(i, limited) {
+          if (i >= order.length) return Promise.resolve({ ip: null, limited: limited });
+
+          var url = order[i];
+          var host = hostOf(url);
+          if (cooldown[host] && Date.now() < cooldown[host]) return attempt(i + 1, true);   // 冷却中的源仍按限流处理
+
+          url += (url.indexOf('?') >= 0 ? '&' : '?') + 't=' + Date.now();
+          var ctrl = ('AbortController' in window) ? new AbortController() : null;
+          var t = ctrl ? setTimeout(function () { ctrl.abort(); }, PROBE_TIMEOUT) : null;
+
+          return fetch(url, { cache: 'no-store', signal: ctrl ? ctrl.signal : undefined })
+            .then(function (r) {
+              if (t) clearTimeout(t);
+              if (r.status === 429 || r.status === 403) {
+                cooldown[host] = Date.now() + COOLDOWN_MS;
+                limitedAt = Date.now();
+                return attempt(i + 1, true);
+              }
+              if (!r.ok) return attempt(i + 1, limited);
+              return r.json().then(function (d) {
+                if (d && d.ip) { srcIdx = (srcIdx + i) % IP_SOURCES.length; return { ip: d.ip, limited: limited }; }
+                return attempt(i + 1, limited);
+              });
+            })
+            .catch(function () {
+              if (t) clearTimeout(t);
+              return attempt(i + 1, limited);
+            });
+        }
+        return attempt(0, false);
+      }
+
       function tick() {
         if (blocked || probing) return;
         probing = true;
 
-        fetchIP().then(function (ip) {
+        fetchIP().then(function (res) {
           probing = false;
 
+          if (res.limited || (limitedAt && Date.now() - limitedAt < COOLDOWN_MS)) { missStreak = 0; return; }   // 被限流不算被拦截
+
+          var ip = res.ip;
           if (!ip) {
-            failStreak++;
-            // 连续 3 轮（约 9 秒）三个源全都不通，但设备本身在线 → 流量被代理/抓包工具拦截或证书被替换
-            if (failStreak >= 3 && navigator.onLine !== false) {
+            missStreak++;
+            if (missStreak >= MISS_LIMIT && navigator.onLine !== false) {
               return gate('检测接口连续无法访问，疑似流量被代理或抓包工具截获（证书被替换）');
             }
             return;
           }
-          failStreak = 0;
+          missStreak = 0;
 
           if (!firstIP) {
             firstIP = ip;
-
-            // 关键：上次访问的出口 IP 与这次不同，且时间很近 —— 说明刚切了节点/开了代理
             var sig = readSig();
             if (sig && sig.ip && sameFamily(sig.ip, ip) && sig.ip !== ip && (Date.now() - (sig.t || 0)) < WINDOW_MS) {
               writeSig(ip);
               return gate('短时间内网络出口 IP 发生变化（疑似开启 VPN 或切换节点）');
             }
-
             writeSig(ip);
-            return fullCheck(ip);
+            return fullCheck();
           }
 
-          if (ip !== firstIP && sameFamily(ip, firstIP)) {
+          if (ip === firstIP) {
+            pendingIP = null;
             writeSig(ip);
-            return gate('访问过程中网络出口 IP 发生跳变（疑似切换节点或搭建代理）');
+            if (Date.now() - fullAt > 60000) fullCheck();
+            return;
           }
 
-          writeSig(ip);
-          if (Date.now() - fullAt > 60000) fullCheck(ip);
+          if (sameFamily(ip, firstIP)) {
+            // 双次确认：连续两轮拿到同一个新 IP 才认定切换，避免瞬时抖动误拦
+            if (pendingIP === ip) {
+              writeSig(ip);
+              return gate('访问过程中网络出口 IP 发生跳变（疑似切换节点或搭建代理）');
+            }
+            pendingIP = ip;
+            return;
+          }
         }).catch(function () {
           probing = false;
-          failStreak++;
-          if (failStreak >= 3 && navigator.onLine !== false) {
+          missStreak++;
+          if (missStreak >= MISS_LIMIT && navigator.onLine !== false) {
             return gate('检测接口连续无法访问，疑似流量被代理或抓包工具截获（证书被替换）');
           }
         });
       }
 
+      // 精确节拍：以起始时间为锚点计算下一拍，误差不累积
+      function loop() {
+        if (blocked) return;
+        if (!document.hidden) tick();
+        round++;
+        var delay = anchor + round * PERIOD - Date.now();
+        if (delay < 0) delay = 0;
+        setTimeout(loop, delay);
+      }
+
+      function restart() {
+        anchor = Date.now();
+        round = 0;
+      }
+
+      restart();
       tick();
-      setInterval(function () { if (!document.hidden) tick(); }, 3000);
-      document.addEventListener('visibilitychange', function () { if (!document.hidden) tick(); });
-      document.addEventListener('submit', function (e) { if (blocked) { e.preventDefault(); e.stopPropagation(); } }, true);
+      loop();
+
+      document.addEventListener('visibilitychange', function () {
+        if (!document.hidden) { restart(); tick(); }
+      });
+      document.addEventListener('submit', function (e) {
+        if (blocked) { e.preventDefault(); e.stopPropagation(); }
+      }, true);
     })();
   </script>
 </body>
