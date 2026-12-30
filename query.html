@@ -379,6 +379,84 @@
       height: auto;
     }
 
+    .buy-card {
+      margin-top: 14px;
+      padding: 0;
+      overflow: hidden;
+    }
+
+    .buy-toggle {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 16px 20px;
+      background: transparent;
+      color: var(--text);
+      font-size: 15px;
+      font-weight: 600;
+      font-family: inherit;
+      text-align: left;
+      cursor: pointer;
+    }
+
+    .buy-toggle-left {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .buy-icon { flex: none; width: 18px; height: 18px; color: var(--primary); }
+
+    .buy-chevron {
+      flex: none;
+      width: 16px;
+      height: 16px;
+      color: var(--muted);
+      transition: transform .2s ease;
+    }
+
+    .buy-toggle[aria-expanded="true"] .buy-chevron { transform: rotate(180deg); }
+
+    .buy-panel { padding: 2px 20px 18px; }
+    .buy-panel[hidden] { display: none; }
+
+    .buy-price {
+      display: flex;
+      align-items: baseline;
+      justify-content: center;
+      gap: 5px;
+      padding: 4px 0 14px;
+      font-size: 13px;
+      color: var(--muted);
+    }
+
+    .buy-price strong {
+      font-size: 24px;
+      font-weight: 800;
+      color: var(--primary-dark);
+      line-height: 1;
+    }
+
+    .buy-btn {
+      display: flex;
+      width: 100%;
+      height: 46px;
+      align-items: center;
+      justify-content: center;
+      border-radius: 10px;
+      background: linear-gradient(180deg, #12a978 0%, var(--primary) 100%);
+      box-shadow: 0 1px 2px rgba(14, 159, 110, .28), 0 6px 16px rgba(14, 159, 110, .18);
+      color: #fff;
+      font-size: 16px;
+      font-weight: 600;
+      letter-spacing: .02em;
+      text-decoration: none;
+    }
+
+    .buy-btn:active { transform: translateY(1px); }
+
     .footer-note {
       margin-top: 18px;
       text-align: center;
@@ -477,6 +555,26 @@
           </div>
         </div>
       </section>
+    </section>
+
+    <section class="card buy-card">
+      <button type="button" class="buy-toggle" id="buyToggle" aria-expanded="false" aria-controls="buyPanel">
+        <span class="buy-toggle-left">
+          <svg class="buy-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect x="2.5" y="5.5" width="19" height="13" rx="2.5"></rect>
+            <path d="M2.5 10.5h19"></path>
+            <path d="M6.5 14.8h3.5"></path>
+          </svg>
+          购买卡密
+        </span>
+        <svg class="buy-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M6 9l6 6 6-6"></path>
+        </svg>
+      </button>
+      <div class="buy-panel" id="buyPanel" hidden>
+        <div class="buy-price"><strong>13</strong>元一张</div>
+        <a class="buy-btn" href="https://zmqf.shop/detail/hj5ufk" target="_blank" rel="noopener noreferrer">点我购买</a>
+      </div>
     </section>
 
 
@@ -1158,6 +1256,17 @@
       keyInput.addEventListener('change', function () {
         if (keyInput.value.trim()) runAutoVerify();
       });
+
+      // 购买卡密区域：点击展开价格与购买入口
+      var buyToggle = document.getElementById('buyToggle');
+      var buyPanel = document.getElementById('buyPanel');
+      if (buyToggle && buyPanel) {
+        buyToggle.addEventListener('click', function () {
+          var expanded = buyToggle.getAttribute('aria-expanded') === 'true';
+          buyToggle.setAttribute('aria-expanded', expanded ? 'false' : 'true');
+          buyPanel.hidden = expanded;
+        });
+      }
     })();
   </script>
 </body>
