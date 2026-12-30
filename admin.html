@@ -1440,10 +1440,22 @@ function setAddFieldError(id,message){var input=$(id),field=input&&input.closest
     }).join('');
   }
 
+  async function fetchBans(query) {
+    try {
+      return await api(query);
+    } catch (e) {
+      // 还没加 exempt 列时退回旧字段，保证列表不空
+      if (String(e && e.message || '').indexOf('exempt') >= 0) {
+        return await api(query.replace(',exempt', ''));
+      }
+      throw e;
+    }
+  }
+
   async function loadBans() {
     if (!box) return;
     try {
-      var rows = await api('/device_bans?select=code,reason,ua,created_at,active&order=created_at.desc&limit=300');
+      var rows = await fetchBans('/device_bans?select=code,reason,ua,created_at,active,exempt&order=created_at.desc&limit=300');
       render(rows);
       loaded = true;
     } catch (e) {
@@ -1467,13 +1479,13 @@ function setAddFieldError(id,message){var input=$(id),field=input&&input.closest
     }
   }
 
-  var SEL = '/device_bans?select=code,reason,ua,created_at,active';
+  var SEL = '/device_bans?select=code,reason,ua,created_at,active,exempt';
 
   function rowHtml(r, opts) {
     var active = r.active !== false;
     var btn = active
       ? '<button class="btn btn-light ban-unban" type="button" data-code="' + escapeHtml(r.code) + '">解封</button>'
-      : '<span class="ban-flag">已解封</span>';
+      : (r.exempt ? '<span class="ban-flag">已解封 · 豁免自动封禁</span>' : '<span class="ban-flag">已解封</span>');
     return '<div class="ban-row">' +
       '<span class="ban-code">' + escapeHtml(r.code) + '</span>' +
       '<span class="ban-meta">' + escapeHtml(formatTime(r.created_at)) + ' · ' + escapeHtml(r.reason || '未记录原因') + '</span>' +
@@ -1489,7 +1501,7 @@ function setAddFieldError(id,message){var input=$(id),field=input&&input.closest
     hit.hidden = false;
     hit.innerHTML = '<div class="ban-miss">正在查询 ' + escapeHtml(code) + '…</div>';
     try {
-      var rows = await api(SEL + '&code=eq.' + encodeURIComponent(code) + '&limit=5');
+      var rows = await fetchBans(SEL + '&code=eq.' + encodeURIComponent(code) + '&limit=5');
       if (!rows || !rows.length) {
         hit.innerHTML = '<div class="ban-miss">没有找到代码 ' + escapeHtml(code) + ' 的封禁记录，请核对代码是否输错。</div>';
         return;

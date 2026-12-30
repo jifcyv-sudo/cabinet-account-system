@@ -1930,6 +1930,8 @@
       var BAN_PUBKEY = 'sb_publishable_7lq0AJ448RD1TSE2uWzN5A_7CHbq4Kd';
       var banFP = '';
       var banCode = '';
+      var banExempt = false;              // 管理员解封后的设备：豁免检测，避免被反复重封
+      var EXEMPT_KEY = 'cab_exempt_v1';
 
       var blocked = false;
       var probing = false;
@@ -2024,6 +2026,7 @@
       }
 
       function gate(reason, ip) {
+        if (banExempt) return;      // 已解封的设备不再封禁
         if (blocked) return;
         blocked = true;
         window.__riskBlocked = true;
@@ -2113,6 +2116,7 @@
       }
 
       function tick() {
+        if (banExempt) return;
         if (blocked || probing) return;
         probing = true;
 
@@ -2231,6 +2235,7 @@
       }
 
       function stabCycle() {
+        if (banExempt) return;
         if (blocked || stabBusy) return;
         stabBusy = true;
 
@@ -2314,6 +2319,7 @@
       var vfPending = null;        // 待二次确认的新 IP
 
       function verifyProbe() {
+        if (banExempt) return;
         if (blocked) return;
         var active = (vfTimer !== null) || Date.now() < vfUntil;
         vfUntil = Date.now() + VF_WINDOW;
@@ -2471,6 +2477,14 @@
         try { localStorage.removeItem(BAN_KEY); } catch (e) {}
       }
 
+      function readExempt() {
+        try { return localStorage.getItem(EXEMPT_KEY) === '1'; } catch (e) { return false; }
+      }
+
+      function saveExempt() {
+        try { localStorage.setItem(EXEMPT_KEY, '1'); } catch (e) {}
+      }
+
       function genBanCode() {
         var out = '';
         var buf = null;
@@ -2544,15 +2558,25 @@
 
       function startBanCheck() {
         var local = readLocalBan();
-        if (local && local.code) showBanPage(local.code);   // 先本地生效，随后以服务器为准
+        if (readExempt()) banExempt = true;                // 本机记得已豁免
+        if (local && local.code && !banExempt) showBanPage(local.code);
 
         banRpc('check_ban', { p_fp: deviceFP() }).then(function (d) {
-          if (d && d.banned) {
+          if (!d) return;
+
+          if (d.exempt) {                                  // 管理员解封过 → 该设备永久豁免自动封禁
+            banExempt = true;
+            saveExempt();
+            clearLocalBan();
+            if (banned) { try { location.reload(); } catch (e) {} }
+            return;
+          }
+          if (d.banned) {
             saveLocalBan(d.code);
             showBanPage(d.code);
             return;
           }
-          if (local && local.code && !banned) {            // 已被管理员解封，本地标记作废
+          if (local && local.code && !banned) {            // 已解封但未标记豁免，清掉本地标记
             clearLocalBan();
             location.reload();
           }
@@ -2610,6 +2634,7 @@
       }
 
       function bootCheck() {
+        if (banExempt) { bootHide(); return; }
         try { document.documentElement.style.overflow = 'hidden'; } catch (e) {}
 
         var ips = [];
