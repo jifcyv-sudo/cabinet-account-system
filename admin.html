@@ -307,6 +307,8 @@
 .ban-search .btn { flex: none; }
 .ban-hit { margin-bottom: 8px; }
 .ban-hit .ban-row { padding-left: 10px; padding-right: 10px; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; border-bottom: 1px solid #e2e8f0; }
+.ban-tools[hidden], .ban-list[hidden] { display: none !important; }
+.ban-hit-note { font-size: 12px; color: var(--muted, #64748b); margin: 0 0 6px; }
 .ban-miss { font-size: 12.5px; color: var(--amber); background: var(--amber-light); border: 1px solid #f5e3c3; border-radius: 7px; padding: 9px 11px; }
 .ban-flag { flex: none; font-size: 11.5px; color: var(--green); background: var(--green-light); border: 1px solid #cdebd6; border-radius: 999px; padding: 3px 8px; }
 </style>
@@ -1464,6 +1466,8 @@ function setAddFieldError(id,message){var input=$(id),field=input&&input.closest
   }
 
   function markUnbanned(code) {
+    var note = document.querySelector('#banSearchResult .ban-hit-note');
+    if (note) note.textContent = '该设备已解封并豁免自动封禁，查询端约 1~2 秒内自动恢复；点「清空」返回完整封禁列表。';
     var list = document.querySelectorAll('.ban-unban');
     for (var i = 0; i < list.length; i++) {
       if (list[i].getAttribute('data-code') === code) {
@@ -1505,6 +1509,12 @@ function setAddFieldError(id,message){var input=$(id),field=input&&input.closest
       btn + '</div>';
   }
 
+  function setListVisible(v) {
+    var tools = document.querySelector('.ban-tools');
+    if (tools) tools.hidden = !v;
+    if (box) box.hidden = !v;
+  }
+
   async function searchByCode() {
     var input = document.getElementById('banSearchInput');
     var hit = document.getElementById('banSearchResult');
@@ -1517,11 +1527,16 @@ function setAddFieldError(id,message){var input=$(id),field=input&&input.closest
       var rows = await fetchBans(SEL + '&code=eq.' + encodeURIComponent(code) + '&limit=5');
       if (!rows || !rows.length) {
         hit.innerHTML = '<div class="ban-miss">没有找到代码 ' + escapeHtml(code) + ' 的封禁记录，请核对代码是否输错。</div>';
+        setListVisible(true);
         return;
       }
-      hit.innerHTML = rows.map(function (r) { return rowHtml(r); }).join('');
+      var one = rows.slice(0, 1);
+      hit.innerHTML = '<div class="ban-hit-note">已按代码定位到该条封禁记录，可直接解封；点「清空」返回完整封禁列表。</div>' +
+        one.map(function (r) { return rowHtml(r); }).join('');
+      setListVisible(false);      // 只展示搜索到的这一条
     } catch (e) {
       hit.innerHTML = '<div class="ban-miss">查询失败：' + escapeHtml(e && e.message ? e.message : '未知错误') + '</div>';
+      setListVisible(true);
     }
   }
 
@@ -1563,15 +1578,17 @@ function setAddFieldError(id,message){var input=$(id),field=input&&input.closest
         if (searchInput) { searchInput.value = ''; searchInput.focus(); }
         var hit = document.getElementById('banSearchResult');
         if (hit) { hit.hidden = true; hit.innerHTML = ''; }
+        setListVisible(true);
       });
     }
-    if (box) {
-      box.addEventListener('click', function (ev) {
-        var b = ev.target && ev.target.closest ? ev.target.closest('.ban-unban') : null;
-        if (!b) return;
-        unban(b.getAttribute('data-code'), b);
-      });
-    }
+    var unbanDelegate = function (ev) {
+      var b = ev.target && ev.target.closest ? ev.target.closest('.ban-unban') : null;
+      if (!b) return;
+      unban(b.getAttribute('data-code'), b);
+    };
+    if (box) box.addEventListener('click', unbanDelegate);
+    var hitBox = document.getElementById('banSearchResult');   // 搜索结果里的那一条也能直接解封
+    if (hitBox) hitBox.addEventListener('click', unbanDelegate);
     // 登录进后台后自动加载，并每 12 秒刷新一次
     setInterval(function () {
       var page = document.getElementById('adminPage');
