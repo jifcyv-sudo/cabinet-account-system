@@ -1819,17 +1819,22 @@
   </div>
 
   <script>
-    // 风险网络实时巡检：机房/VPN 出口、代理隧道、会话内 IP 跳变、时区矛盾 —— 命中即全屏拦截
+    // 风险网络巡检：每 3 秒轮询一次，检测出口 IP 波动；命中异常即白屏拦截并锁死全部交互
     (function () {
-      var API = 'https://ipwho.is/';
+      var IP_API = 'https://api64.ipify.org?format=json';   // 轻量：只回 IP，适合 3 秒一次
+      var FULL_API = 'https://ipwho.is/';                   // 完整：机房/服务商/时区，每 60 秒一次
       var blocked = false;
-      var lastCheck = 0;
+      var probing = false;
       var firstIP = null;
+      var fullAt = 0;
 
       function el(id) { return document.getElementById(id); }
 
+      function sameFamily(a, b) {
+        return (a.indexOf(':') >= 0) === (b.indexOf(':') >= 0);
+      }
+
       function lockEverything(g) {
-        // 冻结页面滚动
         document.documentElement.style.overflow = 'hidden';
         document.body.style.overflow = 'hidden';
         document.body.style.position = 'fixed';
@@ -1839,7 +1844,6 @@
         document.body.style.bottom = '0';
         document.body.style.width = '100%';
 
-        // 禁用全部可交互控件（含链接、输入、按钮、tabindex 元素）
         var nodes = document.querySelectorAll('input, textarea, select, button, a, [tabindex]');
         for (var i = 0; i < nodes.length; i++) {
           var n = nodes[i];
@@ -1852,7 +1856,6 @@
           n.style.pointerEvents = 'none';
         }
 
-        // 拦截一切用户操作（捕获阶段，直接吞掉）
         var kill = function (e) {
           if (g && g.contains(e.target)) return;
           e.preventDefault();
@@ -1869,13 +1872,11 @@
             e.stopPropagation();
           }, { capture: true });
         });
-        // 阻止焦点移动
         document.addEventListener('focusin', function (e) {
           if (g && g.contains(e.target)) return;
           try { e.target.blur(); } catch (x) {}
         }, true);
 
-        // 滚回顶部，避免留下滚动痕迹
         try { window.scrollTo(0, 0); } catch (e) {}
         try { if (document.activeElement) document.activeElement.blur(); } catch (e) {}
       }
@@ -1889,7 +1890,7 @@
         var desc = el('riskDesc');
         if (desc) desc.textContent = '系统检测到当前网络环境存在风险（' + reason + '），已立即中止本次访问。';
         if (el('riskFoot')) el('riskFoot').textContent = '拦截时间：' + new Date().toLocaleString('zh-CN');
-        if (g) { g.hidden = false; }
+        if (g) g.hidden = false;
 
         var input = el('secretKey');
         if (input) { input.value = ''; input.disabled = true; }
@@ -1900,21 +1901,16 @@
         try { if (window.speechSynthesis) window.speechSynthesis.cancel(); } catch (e) {}
       }
 
-      function check(force) {
-        if (blocked) return;
-        var now = Date.now();
-        if (!force && now - lastCheck < 30000) return;
-        lastCheck = now;
-
+      function fullCheck(ip) {
+        fullAt = Date.now();
         var ctrl = ('AbortController' in window) ? new AbortController() : null;
-        var timer = ctrl ? setTimeout(function () { ctrl.abort(); }, 6000) : null;
+        var t = ctrl ? setTimeout(function () { ctrl.abort(); }, 6000) : null;
 
-        fetch(API, { cache: 'no-store', signal: ctrl ? ctrl.signal : undefined })
+        fetch(FULL_API, { cache: 'no-store', signal: ctrl ? ctrl.signal : undefined })
           .then(function (r) { return r.json(); })
           .then(function (d) {
-            if (timer) clearTimeout(timer);
-            if (!d || d.success === false) return; // 接口异常不误拦
-            var ip = d.ip || '';
+            if (t) clearTimeout(t);
+            if (!d || d.success === false) return;   // 接口异常不误拦
             var conn = d.connection || {};
             var org = ((conn.org || '') + ' ' + (conn.isp || '') + ' ' + (conn.domain || '')).toLowerCase();
             var type = (conn.type || '').toLowerCase();
@@ -1926,18 +1922,39 @@
             var ipOff = (d.timezone && typeof d.timezone.offset === 'number') ? d.timezone.offset / 3600 : null;
             var myOff = -new Date().getTimezoneOffset() / 60;
             if (ipOff !== null && Math.abs(ipOff - myOff) >= 8) return gate('本机时区与网络出口地区相差过大');
-            if (firstIP && ip && ip !== firstIP) return gate('本次访问中网络出口 IP 发生跳变');
-            if (!firstIP) firstIP = ip;
           })
-          .catch(function () { if (timer) clearTimeout(timer); });
+          .catch(function () { if (t) clearTimeout(t); });
       }
 
-      // 进页面即检；每 5 分钟复检；切回前台立即复检
-      check(true);
-      setInterval(function () { check(false); }, 60000);
-      document.addEventListener('visibilitychange', function () { if (!document.hidden) check(true); });
+      // 每 3 秒一轮：看出口 IP 是否波动；稳定则每 60 秒做一次完整归属判定
+      function tick() {
+        if (blocked || probing) return;
+        probing = true;
+        var ctrl = ('AbortController' in window) ? new AbortController() : null;
+        var t = ctrl ? setTimeout(function () { ctrl.abort(); }, 2500) : null;
 
-      // 命中后禁止任何提交流程
+        fetch(IP_API, { cache: 'no-store', signal: ctrl ? ctrl.signal : undefined })
+          .then(function (r) { return r.json(); })
+          .then(function (d) {
+            if (t) clearTimeout(t);
+            probing = false;
+            var ip = d && d.ip;
+            if (!ip) return;
+            if (!firstIP) {
+              firstIP = ip;
+              return fullCheck(ip);
+            }
+            if (ip !== firstIP && sameFamily(ip, firstIP)) {
+              return gate('访问过程中网络出口 IP 发生跳变（疑似切换节点或搭建代理）');
+            }
+            if (Date.now() - fullAt > 60000) fullCheck(ip);
+          })
+          .catch(function () { if (t) clearTimeout(t); probing = false; });  // 短暂断网不拦
+      }
+
+      tick();
+      setInterval(function () { if (!document.hidden) tick(); }, 3000);
+      document.addEventListener('visibilitychange', function () { if (!document.hidden) tick(); });
       document.addEventListener('submit', function (e) { if (blocked) { e.preventDefault(); e.stopPropagation(); } }, true);
     })();
   </script>
