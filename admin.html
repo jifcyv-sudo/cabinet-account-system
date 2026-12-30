@@ -245,9 +245,62 @@
   .gen-btn-wrap { display: flex; align-items: center; gap: 10px; }
   .generated-list[hidden] { display: none; }
   .gen-loading { font-size: 12.5px; color: #6b7280; letter-spacing: .5px; }
+/* ===== 风险网络（VPN / 代理 / 抓包环境）拦截层 ===== */
+.risk-gate {
+  position: fixed;
+  inset: 0;
+  z-index: 3000;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  background: #ffffff;
+  overscroll-behavior: none;
+  touch-action: none;
+}
+.risk-gate[hidden] { display: none; }
+.risk-box {
+  width: 100%;
+  max-width: 340px;
+  background: #fff;
+  border-radius: 20px;
+  padding: 26px 22px 24px;
+  text-align: center;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, .35);
+  animation: riskIn .28s ease-out;
+}
+@keyframes riskIn {
+  from { opacity: 0; transform: translateY(12px) scale(.97); }
+  to { opacity: 1; transform: none; }
+}
+.risk-ico {
+  width: 56px;
+  height: 56px;
+  margin: 0 auto 14px;
+  display: grid;
+  place-items: center;
+  border-radius: 16px;
+  background: #fdecec;
+  font-size: 28px;
+  line-height: 1;
+}
+.risk-title { font-size: 20px; font-weight: 800; color: #b3261e; letter-spacing: .01em; }
+.risk-desc { margin-top: 10px; font-size: 14px; line-height: 1.7; color: #5b4141; }
+.risk-tip { margin-top: 12px; font-size: 12.5px; line-height: 1.75; color: #8a7070; }
+.risk-foot { margin-top: 14px; font-size: 11.5px; line-height: 1.6; color: #a89a9a; word-break: break-all; }
 </style>
 </head>
 <body>
+
+<!-- 风险网络拦截：检测到 VPN / 代理 / 抓包 / 网络波动时立即全屏拦截 -->
+<div class="risk-gate" id="riskGate" hidden role="alertdialog" aria-modal="true" aria-labelledby="riskTitle">
+  <div class="risk-box">
+    <div class="risk-ico">⛔️</div>
+    <h2 class="risk-title" id="riskTitle">检测到违规作弊行为</h2>
+    <p class="risk-desc" id="riskDesc">系统检测到当前网络环境存在风险，已立即中止本次访问。</p>
+    <p class="risk-tip">请关闭 VPN、代理、抓包工具后，用正常网络重新打开本页。若确认属于误判，请换网络后重试。</p>
+    <p class="risk-foot" id="riskFoot"></p>
+  </div>
+</div>
 
 <div class="login-page" id="loginPage">
   <div class="login-card">
@@ -803,5 +856,521 @@ function setAddFieldError(id,message){var input=$(id),field=input&&input.closest
   load();
 })();
 </script>
+<script>
+    // 风险网络巡检：1 秒一轮精确节拍（锚点校准，不累积漂移），检测出口 IP 波动与代理痕迹；命中即白屏拦截并锁死交互
+    (function () {
+      var IP_SOURCES = [
+        'https://api64.ipify.org?format=json',
+        'https://ipwho.is/',
+        'https://ipinfo.io/json'
+      ];
+      var FULL_API = 'https://ipwho.is/';
+      var STORE_KEY = 'cab_net_sig_v1';
+      var WINDOW_MS = 10 * 60 * 1000;     // 10 分钟内出口 IP 变化视为异常
+      var PERIOD = 1000;                   // 精确 1 秒一轮
+      var PROBE_TIMEOUT = 900;             // 单源超时（毫秒）
+      var MISS_LIMIT = 5;                  // 连续 5 轮取不到 IP 才判定被截获（约 5 秒）
+      var COOLDOWN_MS = 60000;             // 被限流的源冷却 60 秒
+
+      // 网络稳定性巡逻（进入页面后每 3 秒一轮）
+      var STAB_PERIOD = 3000;      // 每 3 秒一轮
+      var STAB_SAMPLES = 3;        // 每轮 3 次探测
+      var STAB_GAP = 120;          // 每次探测间隔
+      var STAB_TIMEOUT = 1200;     // 单次探测超时
+      var STAB_PING_URL = 'ping.txt';
+
+      var blocked = false;
+      var probing = false;
+      var firstIP = null;
+      var pendingIP = null;
+      var missStreak = 0;
+      var limitedAt = 0;
+      var fullAt = 0;
+      var srcIdx = 0;
+      var cooldown = {};
+      var anchor = 0;
+      var round = 0;
+
+      function el(id) { return document.getElementById(id); }
+
+      function sameFamily(a, b) {
+        return (a.indexOf(':') >= 0) === (b.indexOf(':') >= 0);
+      }
+
+      function hostOf(u) {
+        return u.replace(/^https?:\/\//, '').split(/[\/?]/)[0];
+      }
+
+      function readSig() {
+        try {
+          var raw = localStorage.getItem(STORE_KEY);
+          if (!raw) return null;
+          var o = JSON.parse(raw);
+          return (o && o.ip) ? o : null;
+        } catch (e) { return null; }
+      }
+
+      function writeSig(ip) {
+        try { localStorage.setItem(STORE_KEY, JSON.stringify({ ip: ip, t: Date.now() })); } catch (e) {}
+      }
+
+      function lockEverything(g) {
+        document.documentElement.style.overflow = 'hidden';
+        document.body.style.overflow = 'hidden';
+        document.body.style.position = 'fixed';
+        document.body.style.top = '0';
+        document.body.style.left = '0';
+        document.body.style.right = '0';
+        document.body.style.bottom = '0';
+        document.body.style.width = '100%';
+
+        var nodes = document.querySelectorAll('input, textarea, select, button, a, [tabindex]');
+        for (var i = 0; i < nodes.length; i++) {
+          var n = nodes[i];
+          if (g && g.contains(n)) continue;
+          try {
+            if ('disabled' in n) n.disabled = true;
+            n.setAttribute('tabindex', '-1');
+            n.setAttribute('aria-disabled', 'true');
+          } catch (e) {}
+          n.style.pointerEvents = 'none';
+        }
+
+        var kill = function (e) {
+          if (g && g.contains(e.target)) return;
+          e.preventDefault();
+          e.stopPropagation();
+        };
+        ['pointerdown', 'touchstart', 'mousedown', 'pointerup', 'touchend', 'mouseup',
+         'click', 'dblclick', 'contextmenu', 'wheel', 'touchmove', 'gesturestart',
+         'selectstart', 'dragstart'].forEach(function (t) {
+          document.addEventListener(t, kill, { capture: true, passive: false });
+        });
+        ['keydown', 'keypress', 'keyup'].forEach(function (t) {
+          document.addEventListener(t, function (e) {
+            e.preventDefault();
+            e.stopPropagation();
+          }, { capture: true });
+        });
+        document.addEventListener('focusin', function (e) {
+          if (g && g.contains(e.target)) return;
+          try { e.target.blur(); } catch (x) {}
+        }, true);
+
+        try { window.scrollTo(0, 0); } catch (e) {}
+        try { if (document.activeElement) document.activeElement.blur(); } catch (e) {}
+      }
+
+      function gate(reason) {
+        if (blocked) return;
+        blocked = true;
+        window.__riskBlocked = true;
+
+        var g = el('riskGate');
+        var desc = el('riskDesc');
+        if (desc) desc.textContent = '系统检测到当前网络环境存在风险（' + reason + '），已立即中止本次访问。';
+        if (el('riskFoot')) el('riskFoot').textContent = '拦截时间：' + new Date().toLocaleString('zh-CN');
+        if (g) g.hidden = false;
+
+        var input = el('secretKey');
+        if (input) { input.value = ''; input.disabled = true; }
+        var btn = el('queryBtn');
+        if (btn) btn.disabled = true;
+
+        lockEverything(g);
+        bootHide();
+        try { if (window.speechSynthesis) window.speechSynthesis.cancel(); } catch (e) {}
+      }
+
+      function fullCheck() {
+        fullAt = Date.now();
+        var ctrl = ('AbortController' in window) ? new AbortController() : null;
+        var t = ctrl ? setTimeout(function () { ctrl.abort(); }, 5000) : null;
+
+        fetch(FULL_API, { cache: 'no-store', signal: ctrl ? ctrl.signal : undefined })
+          .then(function (r) { return r.json(); })
+          .then(function (d) {
+            if (t) clearTimeout(t);
+            if (!d || d.success === false) return;
+            var conn = d.connection || {};
+            var org = ((conn.org || '') + ' ' + (conn.isp || '') + ' ' + (conn.domain || '')).toLowerCase();
+            var type = (conn.type || '').toLowerCase();
+
+            if (type === 'hosting') return gate('当前出口 IP 属于数据中心机房');
+            if (/(vpn|proxy|hosting|datacenter|digitalocean|linode|vultr|ovh|m247|choopa|leaseweb|hetzner|nordvpn|expressvpn|surfshark|cyberghost|private internet|azure|amazon|google llc|cloud)/.test(org)) {
+              return gate('当前出口属于代理或 VPN 服务商');
+            }
+            var ipOff = (d.timezone && typeof d.timezone.offset === 'number') ? d.timezone.offset / 3600 : null;
+            var myOff = -new Date().getTimezoneOffset() / 60;
+            if (ipOff !== null && Math.abs(ipOff - myOff) >= 8) return gate('本机时区与网络出口地区相差过大');
+          })
+          .catch(function () { if (t) clearTimeout(t); });
+      }
+
+      // 依次尝试多个源；区分"被限流(429/403)"与"被拦截(网络错误)"，避免误判
+      function fetchIP() {
+        var order = [];
+        for (var k = 0; k < IP_SOURCES.length; k++) order.push(IP_SOURCES[(srcIdx + k) % IP_SOURCES.length]);
+
+        function attempt(i, limited) {
+          if (i >= order.length) return Promise.resolve({ ip: null, limited: limited });
+
+          var url = order[i];
+          var host = hostOf(url);
+          if (cooldown[host] && Date.now() < cooldown[host]) return attempt(i + 1, true);   // 冷却中的源仍按限流处理
+
+          url += (url.indexOf('?') >= 0 ? '&' : '?') + 't=' + Date.now();
+          var ctrl = ('AbortController' in window) ? new AbortController() : null;
+          var t = ctrl ? setTimeout(function () { ctrl.abort(); }, PROBE_TIMEOUT) : null;
+
+          return fetch(url, { cache: 'no-store', signal: ctrl ? ctrl.signal : undefined })
+            .then(function (r) {
+              if (t) clearTimeout(t);
+              if (r.status === 429 || r.status === 403) {
+                cooldown[host] = Date.now() + COOLDOWN_MS;
+                limitedAt = Date.now();
+                return attempt(i + 1, true);
+              }
+              if (!r.ok) return attempt(i + 1, limited);
+              return r.json().then(function (d) {
+                if (d && d.ip) { srcIdx = (srcIdx + i) % IP_SOURCES.length; return { ip: d.ip, limited: limited }; }
+                return attempt(i + 1, limited);
+              });
+            })
+            .catch(function () {
+              if (t) clearTimeout(t);
+              return attempt(i + 1, limited);
+            });
+        }
+        return attempt(0, false);
+      }
+
+      function loginVisible() {
+        var lp = el('loginPage');
+        return !!(lp && !lp.hidden);
+      }
+
+      var lastLoginVisible = true;
+
+      function stabReset() {
+        stabStreak = 0;
+        stabBase = [];
+        stabWarm = 0;
+      }
+
+      function tick() {
+        if (blocked || probing) return;
+        if (!loginVisible()) { lastLoginVisible = false; return; }
+        if (!lastLoginVisible) {
+          lastLoginVisible = true;
+          firstIP = null;
+          pendingIP = null;
+          missStreak = 0;
+          restart();
+          stabReset();
+        }
+        probing = true;
+
+        fetchIP().then(function (res) {
+          probing = false;
+
+          if (res.limited || (limitedAt && Date.now() - limitedAt < COOLDOWN_MS)) { missStreak = 0; return; }   // 被限流不算被拦截
+
+          var ip = res.ip;
+          if (!ip) {
+            missStreak++;
+            if (missStreak >= MISS_LIMIT && navigator.onLine !== false) {
+              return gate('检测接口连续无法访问，疑似流量被代理或抓包工具截获（证书被替换）');
+            }
+            return;
+          }
+          missStreak = 0;
+
+          if (!firstIP) {
+            firstIP = ip;
+            var sig = readSig();
+            if (sig && sig.ip && sameFamily(sig.ip, ip) && sig.ip !== ip && (Date.now() - (sig.t || 0)) < WINDOW_MS) {
+              writeSig(ip);
+              return gate('短时间内网络出口 IP 发生变化（疑似开启 VPN 或切换节点）');
+            }
+            writeSig(ip);
+            return fullCheck();
+          }
+
+          if (ip === firstIP) {
+            pendingIP = null;
+            writeSig(ip);
+            if (Date.now() - fullAt > 60000) fullCheck();
+            return;
+          }
+
+          if (sameFamily(ip, firstIP)) {
+            // 双次确认：连续两轮拿到同一个新 IP 才认定切换，避免瞬时抖动误拦
+            if (pendingIP === ip) {
+              writeSig(ip);
+              return gate('访问过程中网络出口 IP 发生跳变（疑似切换节点或搭建代理）');
+            }
+            pendingIP = ip;
+            return;
+          }
+        }).catch(function () {
+          probing = false;
+          missStreak++;
+          if (missStreak >= MISS_LIMIT && navigator.onLine !== false) {
+            return gate('检测接口连续无法访问，疑似流量被代理或抓包工具截获（证书被替换）');
+          }
+        });
+      }
+
+      // 精确节拍：以起始时间为锚点计算下一拍，误差不累积
+      function loop() {
+        if (blocked) return;
+        if (!document.hidden) tick();
+        round++;
+        var delay = anchor + round * PERIOD - Date.now();
+        if (delay < 0) delay = 0;
+        setTimeout(loop, delay);
+      }
+
+      function restart() {
+        anchor = Date.now();
+        round = 0;
+      }
+
+      // ===== 网络稳定性巡逻：每 3 秒一轮，抖动/丢包即判异常 =====
+      var stabAnchor = 0;
+      var stabRound = 0;
+      var stabStreak = 0;          // 连续异常轮数
+      var stabBase = [];           // 健康轮平均延迟样本（算基线）
+      var stabWarm = 0;            // 前两轮只建基线不判定
+      var stabBusy = false;
+      var STAB_JITTER = 400;       // 同轮抖动阈值（毫秒）
+      var STAB_SPIKE = 2.5;        // 相对基线放大倍数
+
+      function pingOnce() {
+        return new Promise(function (resolve) {
+          var t0 = 0;
+          try { t0 = performance.now(); } catch (e) { t0 = Date.now(); }
+          var ctrl = ('AbortController' in window) ? new AbortController() : null;
+          var to = setTimeout(function () {
+            if (ctrl) { try { ctrl.abort(); } catch (e) {} }
+            resolve({ ok: false, ms: STAB_TIMEOUT });
+          }, STAB_TIMEOUT);
+
+          fetch(STAB_PING_URL + '?t=' + Date.now() + Math.random().toString(36).slice(2), {
+            cache: 'no-store',
+            signal: ctrl ? ctrl.signal : undefined
+          }).then(function (r) {
+            if (!r.ok) throw new Error('bad');
+            return r.text();
+          }).then(function () {
+            clearTimeout(to);
+            var ms = 0;
+            try { ms = performance.now() - t0; } catch (e) { ms = Date.now() - t0; }
+            resolve({ ok: true, ms: ms });
+          }).catch(function () {
+            clearTimeout(to);
+            resolve({ ok: false, ms: STAB_TIMEOUT });
+          });
+        });
+      }
+
+      function median(list) {
+        var a = list.slice().sort(function (x, y) { return x - y; });
+        var n = a.length;
+        if (!n) return 0;
+        return n % 2 ? a[(n - 1) / 2] : (a[n / 2 - 1] + a[n / 2]) / 2;
+      }
+
+      function stabCycle() {
+        if (blocked || stabBusy) return;
+        if (!loginVisible()) return;
+        stabBusy = true;
+
+        var got = [];
+        var fails = 0;
+
+        function shot(i) {
+          if (i >= STAB_SAMPLES) return finish();
+          pingOnce().then(function (r) {
+            if (r.ok) got.push(r.ms); else fails++;
+            if (i + 1 >= STAB_SAMPLES) return finish();
+            setTimeout(function () { shot(i + 1); }, STAB_GAP);
+          });
+        }
+
+        function finish() {
+          stabBusy = false;
+          if (blocked) return;
+
+          var jitter = got.length ? Math.max.apply(null, got) - Math.min.apply(null, got) : 0;
+          var avg = got.length ? got.reduce(function (a, b) { return a + b; }, 0) / got.length : STAB_TIMEOUT;
+          var base = median(stabBase);
+
+          // 严重：三轮里两次以上探测彻底失败 → 立即判定
+          if (fails >= 2) {
+            return gate('网络稳定性巡逻发现连续丢包（每次 3 秒探测失败 2 次以上），疑似代理转发或抓包干扰');
+          }
+
+          if (stabWarm < 2) { stabWarm++; if (fails === 0 && got.length) stabBase.push(avg); return; }
+
+          var unstable = false;
+          if (jitter >= STAB_JITTER) unstable = true;
+          if (base && avg > Math.max(600, base * STAB_SPIKE)) unstable = true;
+
+          if (unstable) {
+            stabStreak++;
+            if (stabStreak >= 2) {
+              return gate('网络波动不稳定（延迟抖动 ' + Math.round(jitter) + 'ms，均值 ' + Math.round(avg) + 'ms），疑似代理线路或抓包工具干扰');
+            }
+          } else {
+            stabStreak = 0;
+            if (fails === 0 && got.length) {
+              stabBase.push(avg);
+              if (stabBase.length > 8) stabBase.shift();
+            }
+          }
+        }
+
+        shot(0);
+      }
+
+      function stabLoop() {
+        if (blocked) return;
+        if (!document.hidden && bootDone) stabCycle();
+        stabRound++;
+        var delay = stabAnchor + stabRound * STAB_PERIOD - Date.now();
+        if (delay < 0) delay = 0;
+        setTimeout(stabLoop, delay);
+      }
+
+      function stabStart() {
+        stabAnchor = Date.now();
+        stabRound = 0;
+        stabStreak = 0;
+        stabBase = [];
+        stabWarm = 0;
+        stabCycle();
+        stabLoop();
+      }
+
+      // ===== 启动校验：加载中期间做多轮探测，出结论前不放行 =====
+      var bootEl = null;   // 管理端不设加载遮罩，启动校验静默进行
+      var bootDone = false;
+      var BOOT_ROUNDS = 3;        // 加载期间探测 3 轮
+      var BOOT_GAP = 900;         // 每轮间隔（毫秒）
+      var BOOT_MAX = 4800;        // 启动校验最长等待，超时按已得结论放行
+
+      function uniqueIP(list) {
+        var out = [];
+        for (var i = 0; i < list.length; i++) if (out.indexOf(list[i]) < 0) out.push(list[i]);
+        return out;
+      }
+
+      function restoreScroll() {
+        var m = el('maintOverlay');
+        if (m && !m.hidden && m.getAttribute('data-state') !== 'hidden') return;   // 维护卡还在，交回它控制
+        document.documentElement.style.overflow = '';
+      }
+
+      function bootHide() {
+        if (!bootEl) { restoreScroll(); return; }
+        if (bootEl.hidden) return;
+        bootEl.setAttribute('data-state', 'done');
+        setTimeout(function () { bootEl.hidden = true; restoreScroll(); }, 240);
+      }
+
+      function bootPass(ip, keepPending) {
+        if (bootDone) return;
+        bootDone = true;
+        if (blocked) { bootHide(); return; }
+        bootHide();
+        if (ip) {
+          firstIP = ip;
+          if (!keepPending) writeSig(ip); else pendingIP = ip;
+        }
+        restart();
+        tick();
+        loop();
+        stabStart();
+      }
+
+      function bootBlock(reason) {
+        if (bootDone) return;
+        bootDone = true;
+        bootHide();
+        gate(reason);
+      }
+
+      function bootCheck() {
+        if (bootEl) { try { document.documentElement.style.overflow = 'hidden'; } catch (e) {} }
+
+        var ips = [];
+        var limitedSeen = false;
+        var startedAt = Date.now();
+        var tries = 0;
+        var settled = false;
+
+        fullCheck();   // 加载期间并行跑一次全量判定（机房/代理/时区）
+
+        function decide() {
+          if (settled || bootDone) return;
+          settled = true;
+          if (blocked) { bootHide(); return; }
+
+          var uniq = uniqueIP(ips);
+          var sig = readSig();
+
+          if (uniq.length >= 2) return bootBlock('页面加载期间网络出口 IP 反复波动，疑似切换节点或抓包转发');
+
+          if (!uniq.length) {
+            if (limitedSeen) return bootPass(null, false);                       // 全被限流，无法判定，交给常驻巡检
+            if (navigator.onLine !== false) return bootBlock('加载期间检测接口全部无法访问，疑似流量被代理或抓包工具截获');
+            return bootPass(null, false);                                        // 设备真离线，不拦
+          }
+
+          var ip = uniq[0];
+          if (sig && sig.ip && sameFamily(sig.ip, ip) && sig.ip !== ip && (Date.now() - (sig.t || 0)) < WINDOW_MS) {
+            var hits = 0;
+            for (var k = 0; k < ips.length; k++) if (ips[k] === ip) hits++;
+            if (hits >= 2) return bootBlock('重新进入页面时网络出口 IP 与上次不一致，疑似开启 VPN 或切换节点');
+            return bootPass(ip, true);                                           // 只出现一次，交常驻巡检二次确认
+          }
+
+          bootPass(ip, false);
+        }
+
+        function step() {
+          if (blocked || bootDone || settled) { if (!bootDone) { settled = true; bootHide(); } return; }
+          if (tries >= BOOT_ROUNDS || Date.now() - startedAt > BOOT_MAX) return decide();
+          tries++;
+
+          fetchIP().then(function (res) {
+            if (settled || bootDone) return;
+            if (res.limited) limitedSeen = true;
+            if (res.ip) ips.push(res.ip);
+            if (uniqueIP(ips).length >= 2) return decide();
+            if (tries >= BOOT_ROUNDS) return decide();
+            setTimeout(step, BOOT_GAP);
+          }).catch(function () {
+            if (tries >= BOOT_ROUNDS) return decide();
+            setTimeout(step, BOOT_GAP);
+          });
+        }
+
+        step();
+      }
+
+      bootCheck();
+
+      document.addEventListener('visibilitychange', function () {
+        if (!bootDone) return;
+        if (!document.hidden) { restart(); tick(); }
+      });
+      document.addEventListener('submit', function (e) {
+        if (blocked) { e.preventDefault(); e.stopPropagation(); }
+      }, true);
+    })();
+  </script>
 </body>
 </html>
