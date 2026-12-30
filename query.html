@@ -2520,6 +2520,26 @@
         if (g) g.hidden = false;
         lockEverything(g);
         bootHide();
+
+        startUnbanWatch();   // 管理员解封后自动恢复，无需手动刷新
+      }
+
+      var unbanTimer = null;
+      var unbanProbing = false;
+
+      function startUnbanWatch() {
+        if (unbanTimer) return;
+        unbanTimer = setInterval(function () {
+          if (unbanProbing) return;
+          unbanProbing = true;
+          banRpc('check_ban', { p_fp: deviceFP() }).then(function (d) {
+            unbanProbing = false;
+            if (d && d.banned) return;          // 还在封禁中
+            if (!d) return;
+            clearLocalBan();                     // 已解封：清本地标记并重新进入
+            try { location.reload(); } catch (e) {}
+          }).catch(function () { unbanProbing = false; });
+        }, 10000);
       }
 
       function startBanCheck() {
