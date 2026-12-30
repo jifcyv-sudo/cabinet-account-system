@@ -1915,6 +1915,13 @@
       var MISS_LIMIT = 5;                  // 连续 5 轮取不到 IP 才判定被截获（约 5 秒）
       var COOLDOWN_MS = 60000;             // 被限流的源冷却 60 秒
 
+      // 网络稳定性巡逻（进入页面后每 3 秒一轮）
+      var STAB_PERIOD = 3000;      // 每 3 秒一轮
+      var STAB_SAMPLES = 3;        // 每轮 3 次探测
+      var STAB_GAP = 120;          // 每次探测间隔
+      var STAB_TIMEOUT = 1200;     // 单次探测超时
+      var STAB_PING_URL = 'ping.txt';
+
       var blocked = false;
       var probing = false;
       var firstIP = null;
@@ -2151,6 +2158,122 @@
         round = 0;
       }
 
+      // ===== 网络稳定性巡逻：每 3 秒一轮，抖动/丢包即判异常 =====
+      var stabAnchor = 0;
+      var stabRound = 0;
+      var stabStreak = 0;          // 连续异常轮数
+      var stabBase = [];           // 健康轮平均延迟样本（算基线）
+      var stabWarm = 0;            // 前两轮只建基线不判定
+      var stabBusy = false;
+      var STAB_JITTER = 400;       // 同轮抖动阈值（毫秒）
+      var STAB_SPIKE = 2.5;        // 相对基线放大倍数
+
+      function pingOnce() {
+        return new Promise(function (resolve) {
+          var t0 = 0;
+          try { t0 = performance.now(); } catch (e) { t0 = Date.now(); }
+          var ctrl = ('AbortController' in window) ? new AbortController() : null;
+          var to = setTimeout(function () {
+            if (ctrl) { try { ctrl.abort(); } catch (e) {} }
+            resolve({ ok: false, ms: STAB_TIMEOUT });
+          }, STAB_TIMEOUT);
+
+          fetch(STAB_PING_URL + '?t=' + Date.now() + Math.random().toString(36).slice(2), {
+            cache: 'no-store',
+            signal: ctrl ? ctrl.signal : undefined
+          }).then(function (r) {
+            if (!r.ok) throw new Error('bad');
+            return r.text();
+          }).then(function () {
+            clearTimeout(to);
+            var ms = 0;
+            try { ms = performance.now() - t0; } catch (e) { ms = Date.now() - t0; }
+            resolve({ ok: true, ms: ms });
+          }).catch(function () {
+            clearTimeout(to);
+            resolve({ ok: false, ms: STAB_TIMEOUT });
+          });
+        });
+      }
+
+      function median(list) {
+        var a = list.slice().sort(function (x, y) { return x - y; });
+        var n = a.length;
+        if (!n) return 0;
+        return n % 2 ? a[(n - 1) / 2] : (a[n / 2 - 1] + a[n / 2]) / 2;
+      }
+
+      function stabCycle() {
+        if (blocked || stabBusy) return;
+        stabBusy = true;
+
+        var got = [];
+        var fails = 0;
+
+        function shot(i) {
+          if (i >= STAB_SAMPLES) return finish();
+          pingOnce().then(function (r) {
+            if (r.ok) got.push(r.ms); else fails++;
+            if (i + 1 >= STAB_SAMPLES) return finish();
+            setTimeout(function () { shot(i + 1); }, STAB_GAP);
+          });
+        }
+
+        function finish() {
+          stabBusy = false;
+          if (blocked) return;
+
+          var jitter = got.length ? Math.max.apply(null, got) - Math.min.apply(null, got) : 0;
+          var avg = got.length ? got.reduce(function (a, b) { return a + b; }, 0) / got.length : STAB_TIMEOUT;
+          var base = median(stabBase);
+
+          // 严重：三轮里两次以上探测彻底失败 → 立即判定
+          if (fails >= 2) {
+            return gate('网络稳定性巡逻发现连续丢包（每次 3 秒探测失败 2 次以上），疑似代理转发或抓包干扰');
+          }
+
+          if (stabWarm < 2) { stabWarm++; if (fails === 0 && got.length) stabBase.push(avg); return; }
+
+          var unstable = false;
+          if (jitter >= STAB_JITTER) unstable = true;
+          if (base && avg > Math.max(600, base * STAB_SPIKE)) unstable = true;
+
+          if (unstable) {
+            stabStreak++;
+            if (stabStreak >= 2) {
+              return gate('网络波动不稳定（延迟抖动 ' + Math.round(jitter) + 'ms，均值 ' + Math.round(avg) + 'ms），疑似代理线路或抓包工具干扰');
+            }
+          } else {
+            stabStreak = 0;
+            if (fails === 0 && got.length) {
+              stabBase.push(avg);
+              if (stabBase.length > 8) stabBase.shift();
+            }
+          }
+        }
+
+        shot(0);
+      }
+
+      function stabLoop() {
+        if (blocked) return;
+        if (!document.hidden && bootDone) stabCycle();
+        stabRound++;
+        var delay = stabAnchor + stabRound * STAB_PERIOD - Date.now();
+        if (delay < 0) delay = 0;
+        setTimeout(stabLoop, delay);
+      }
+
+      function stabStart() {
+        stabAnchor = Date.now();
+        stabRound = 0;
+        stabStreak = 0;
+        stabBase = [];
+        stabWarm = 0;
+        stabCycle();
+        stabLoop();
+      }
+
       // ===== 启动校验：加载中期间做多轮探测，出结论前不放行 =====
       var bootEl = el('bootGate');
       var bootDone = false;
@@ -2188,6 +2311,7 @@
         restart();
         tick();
         loop();
+        stabStart();
       }
 
       function bootBlock(reason) {
