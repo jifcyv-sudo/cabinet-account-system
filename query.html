@@ -437,17 +437,48 @@
       width: 18px;
       height: 18px;
       color: rgba(255, 255, 255, .82);
-      transition: transform .22s ease;
+      transition: transform .65s cubic-bezier(.45, 0, .2, 1);
     }
 
     .shop-head[aria-expanded="true"] .shop-chevron { transform: rotate(180deg); }
 
+    /* 卷帘门式展开：grid 轨道 0fr -> 1fr，高度慢慢下放 */
     .shop-body {
-      padding: 18px 18px 16px;
+      display: grid;
+      grid-template-rows: 0fr;
+      visibility: hidden;
       background: linear-gradient(180deg, #fbfefc 0%, #ffffff 60%);
+      transition:
+        grid-template-rows .9s cubic-bezier(.33, 0, .2, 1),
+        visibility 0s linear .9s;
     }
 
-    .shop-body[hidden] { display: none; }
+    .shop-body.open {
+      grid-template-rows: 1fr;
+      visibility: visible;
+      transition:
+        grid-template-rows .9s cubic-bezier(.33, 0, .2, 1),
+        visibility 0s;
+    }
+
+    .shop-body-clip {
+      overflow: hidden;
+      min-height: 0;
+    }
+
+    .shop-body-content {
+      padding: 18px 18px 16px;
+      transform: translateY(-16px);
+      opacity: 0;
+      transition:
+        transform .9s cubic-bezier(.33, 0, .2, 1),
+        opacity .65s ease;
+    }
+
+    .shop-body.open .shop-body-content {
+      transform: translateY(0);
+      opacity: 1;
+    }
 
     .shop-price-row {
       display: flex;
@@ -659,31 +690,35 @@
           <path d="M6 9l6 6 6-6"></path>
         </svg>
       </button>
-      <div class="shop-body" id="buyPanel" hidden>
-        <div class="shop-price-row">
-          <div class="shop-price">
-            <span class="cur">¥</span>
-            <span class="num">13</span>
-            <span class="unit">元 / 张</span>
+      <div class="shop-body" id="buyPanel">
+        <div class="shop-body-clip">
+          <div class="shop-body-content">
+            <div class="shop-price-row">
+              <div class="shop-price">
+                <span class="cur">¥</span>
+                <span class="num">13</span>
+                <span class="unit">元 / 张</span>
+              </div>
+              <span class="shop-tag">一卡一号</span>
+            </div>
+            <ul class="shop-perks">
+              <li>
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6L9 17l-5-5"></path></svg>
+                卡密自动对应柜号，无需手动输入号码
+              </li>
+              <li>
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6L9 17l-5-5"></path></svg>
+                查询成功即自动作废，每张仅限使用一次
+              </li>
+            </ul>
+            <a class="shop-cta" href="https://zmqf.shop/detail/hj5ufk" target="_blank" rel="noopener noreferrer">
+              <span>点我购买</span>
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h13"></path><path d="M13 6l6 6-6 6"></path></svg>
+            </a>
+            <div class="shop-note-wrap">
+              <p class="shop-note">如果您已在其他平台购买下单卡密，将无需再次购买</p>
+            </div>
           </div>
-          <span class="shop-tag">一卡一号</span>
-        </div>
-        <ul class="shop-perks">
-          <li>
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6L9 17l-5-5"></path></svg>
-            卡密自动对应柜号，无需手动输入号码
-          </li>
-          <li>
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6L9 17l-5-5"></path></svg>
-            查询成功即自动作废，每张仅限使用一次
-          </li>
-        </ul>
-        <a class="shop-cta" href="https://zmqf.shop/detail/hj5ufk" target="_blank" rel="noopener noreferrer">
-          <span>点我购买</span>
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h13"></path><path d="M13 6l6 6-6 6"></path></svg>
-        </a>
-        <div class="shop-note-wrap">
-          <p class="shop-note">如果您已在其他平台购买下单卡密，将无需再次购买</p>
         </div>
       </div>
     </section>
@@ -1368,14 +1403,13 @@
         if (keyInput.value.trim()) runAutoVerify();
       });
 
-      // 购买卡密区域：点击展开价格与购买入口
+      // 购买卡密区域：卷帘门式展开/收起，箭头慢速翻转
       var buyToggle = document.getElementById('buyToggle');
       var buyPanel = document.getElementById('buyPanel');
       if (buyToggle && buyPanel) {
         buyToggle.addEventListener('click', function () {
-          var expanded = buyToggle.getAttribute('aria-expanded') === 'true';
-          buyToggle.setAttribute('aria-expanded', expanded ? 'false' : 'true');
-          buyPanel.hidden = expanded;
+          var expanded = buyPanel.classList.toggle('open');
+          buyToggle.setAttribute('aria-expanded', expanded ? 'true' : 'false');
         });
       }
     })();
