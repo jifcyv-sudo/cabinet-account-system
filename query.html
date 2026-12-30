@@ -737,9 +737,174 @@
       .subtitle { white-space: normal; font-size: 12.5px; }
       .data-row { grid-template-columns: 82px 1fr; }
     }
+
+    /* ===== 右上角老式黑胶唱机音乐挂件 ===== */
+    .vp {
+      position: fixed;
+      top: calc(env(safe-area-inset-top, 0px) + 14px);
+      right: 14px;
+      z-index: 110;
+      width: 58px;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+    .vp-base {
+      position: relative;
+      width: 58px;
+      height: 58px;
+      border-radius: 15px;
+      background: linear-gradient(145deg, #8a5a33 0%, #5b3a20 55%, #3d2715 100%);
+      box-shadow: 0 10px 22px rgba(60, 35, 15, .35),
+                  inset 0 1px 0 rgba(255, 255, 255, .22),
+                  inset 0 -2px 6px rgba(0, 0, 0, .35);
+      cursor: pointer;
+      transition: transform .18s ease;
+    }
+    .vp:active .vp-base { transform: scale(.94); }
+    .vp-disc {
+      position: absolute;
+      left: 6px;
+      top: 7px;
+      width: 44px;
+      height: 44px;
+      border-radius: 50%;
+      background:
+        repeating-radial-gradient(circle at 50% 50%, rgba(255,255,255,.055) 0 1px, transparent 1px 3px),
+        radial-gradient(circle at 50% 50%, #2b2b2b 0 20%, #0c0c0c 21% 100%);
+      box-shadow: 0 3px 7px rgba(0, 0, 0, .55), inset 0 0 0 1px rgba(255, 255, 255, .06);
+      animation: vp-spin 3.4s linear infinite;
+      animation-play-state: paused;
+    }
+    .vp-label {
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      width: 17px;
+      height: 17px;
+      margin: -8.5px 0 0 -8.5px;
+      border-radius: 50%;
+      background: linear-gradient(135deg, #f2c14e, #d2691e);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .18);
+    }
+    .vp-label span {
+      font-size: 4.5px;
+      font-weight: 800;
+      letter-spacing: .4px;
+      color: #4a2410;
+      transform: translateY(.5px);
+    }
+    .vp-hole {
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      width: 4.5px;
+      height: 4.5px;
+      margin: -2.25px 0 0 -2.25px;
+      border-radius: 50%;
+      background: #1c1208;
+      box-shadow: 0 0 0 1px rgba(255, 255, 255, .12);
+    }
+    .vp-arm {
+      position: absolute;
+      top: 3px;
+      right: 2px;
+      width: 24px;
+      height: 24px;
+      transform-origin: 20px 4px;
+      transform: rotate(-34deg);
+      transition: transform .8s cubic-bezier(.34, 1.25, .5, 1);
+      pointer-events: none;
+    }
+    .vp-arm .pivot {
+      position: absolute;
+      right: 0;
+      top: 0;
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: radial-gradient(circle at 35% 30%, #f4f4f4, #9a9a9a 70%);
+      box-shadow: 0 1px 2px rgba(0, 0, 0, .5);
+    }
+    .vp-arm .rod {
+      position: absolute;
+      right: 3px;
+      top: 3.4px;
+      width: 19px;
+      height: 2.6px;
+      border-radius: 2px;
+      background: linear-gradient(#f2f2f2, #8f8f8f);
+      box-shadow: 0 1px 1px rgba(0, 0, 0, .4);
+    }
+    .vp-arm .head {
+      position: absolute;
+      left: 0;
+      top: 1.6px;
+      width: 6px;
+      height: 6.5px;
+      border-radius: 1.5px;
+      background: linear-gradient(#4a4a4a, #1c1c1c);
+      box-shadow: 0 1px 2px rgba(0, 0, 0, .5);
+    }
+    .vp.playing .vp-arm { transform: rotate(7deg); }
+    .vp.playing .vp-disc { animation-play-state: running; }
+    .vp-tip {
+      position: absolute;
+      top: 62px;
+      right: 0;
+      white-space: nowrap;
+      background: rgba(28, 20, 12, .92);
+      color: #ffe9c7;
+      font-size: 11px;
+      line-height: 1;
+      padding: 6px 9px;
+      border-radius: 8px;
+      opacity: 0;
+      transform: translateY(-3px);
+      transition: opacity .2s ease, transform .2s ease;
+      pointer-events: none;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, .25);
+    }
+    .vp-tip::before {
+      content: "";
+      position: absolute;
+      top: -4px;
+      right: 16px;
+      border: 4px solid transparent;
+      border-bottom-color: rgba(28, 20, 12, .92);
+      border-top: 0;
+    }
+    @media (hover: none) { .vp-tip { display: none; } }
+    @media (hover: hover) {
+      .vp:hover .vp-tip,
+      .vp:focus-visible .vp-tip { opacity: 1; transform: translateY(0); }
+    }
+    @keyframes vp-spin { to { transform: rotate(360deg); } }
+    @media (prefers-reduced-motion: reduce) {
+      .vp-disc { animation: none; }
+      .vp-arm { transition: none; }
+    }
+    @media (max-width: 380px) {
+      .vp { transform: scale(.9); transform-origin: top right; right: 10px; top: calc(env(safe-area-inset-top, 0px) + 10px); }
+    }
   </style>
 </head>
 <body>
+  <!-- 右上角老式黑胶唱机背景音乐：点击唱片播放/暂停，替换 src 即可换歌 -->
+  <div class="vp" id="vinylPlayer" role="button" tabindex="0" aria-label="播放背景音乐" aria-pressed="false" title="点击播放 / 暂停音乐">
+    <div class="vp-base">
+      <div class="vp-disc">
+        <div class="vp-label"><span>BOMTOON</span></div>
+        <div class="vp-hole"></div>
+      </div>
+      <div class="vp-arm"><span class="pivot"></span><span class="rod"></span><span class="head"></span></div>
+    </div>
+    <span class="vp-tip" id="vpTip">播放音乐</span>
+    <audio id="bgmAudio" loop preload="none" src="https://www.soundhelix.com/examples/mp3/SoundHelix-Song-1.mp3"></audio>
+  </div>
+
   <main class="page">
     <section class="card">
       <header class="hero">
@@ -1747,5 +1912,47 @@
     </div>
   </div>
 
+  <script>
+    // 老式黑胶唱机：点击播放/暂停，唱片旋转、唱臂摆入
+    (function () {
+      var player = document.getElementById('vinylPlayer');
+      var audio = document.getElementById('bgmAudio');
+      var tip = document.getElementById('vpTip');
+      if (!player || !audio) return;
+
+      function render(playing) {
+        player.classList.toggle('playing', playing);
+        player.setAttribute('aria-pressed', playing ? 'true' : 'false');
+        player.setAttribute('aria-label', playing ? '暂停背景音乐' : '播放背景音乐');
+        if (tip) tip.textContent = playing ? '暂停音乐' : '播放音乐';
+      }
+
+      function toggle() {
+        if (audio.paused) {
+          var p = audio.play();
+          if (p && typeof p.then === 'function') {
+            p.then(function () { render(true); }).catch(function () {
+              render(false);
+              if (tip) tip.textContent = '音乐加载失败，点我重试';
+            });
+          }
+        } else {
+          audio.pause();
+          render(false);
+        }
+      }
+
+      player.addEventListener('click', toggle);
+      player.addEventListener('keydown', function (e) {
+        if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggle(); }
+      });
+      audio.addEventListener('play', function () { render(true); });
+      audio.addEventListener('pause', function () { render(false); });
+      audio.addEventListener('error', function () {
+        render(false);
+        if (tip) tip.textContent = '音乐地址失效，请更换';
+      });
+    })();
+  </script>
 </body>
 </html>
