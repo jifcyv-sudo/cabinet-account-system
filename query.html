@@ -582,6 +582,87 @@
       color: #8d9993;
     }
 
+    /* ===== 启动校验遮罩（加载中，期间完成网络波动检测） ===== */
+    .boot-gate {
+      position: fixed;
+      inset: 0;
+      z-index: 2500;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+      background:
+        radial-gradient(680px 420px at 50% 8%, #f3f9f6 0%, rgba(243, 249, 246, 0) 62%),
+        var(--bg);
+      opacity: 1;
+      transition: opacity .24s ease;
+    }
+
+    .boot-gate[data-state="done"] { opacity: 0; pointer-events: none; }
+
+    .boot-gate[hidden] { display: none; }
+
+    .boot-card {
+      width: 100%;
+      max-width: 330px;
+      text-align: center;
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      padding: 32px 22px 28px;
+    }
+
+    .boot-spinner {
+      width: 30px;
+      height: 30px;
+      margin: 0 auto;
+      border-radius: 50%;
+      border: 2.8px solid #dcebe4;
+      border-top-color: var(--primary);
+      animation: bootSpin .78s linear infinite;
+    }
+
+    @keyframes bootSpin { to { transform: rotate(360deg); } }
+
+    .boot-title {
+      margin-top: 16px;
+      font-size: 15.5px;
+      font-weight: 700;
+      color: #20302a;
+      letter-spacing: .02em;
+    }
+
+    .boot-sub {
+      margin-top: 8px;
+      font-size: 12.5px;
+      line-height: 1.7;
+      color: var(--muted);
+    }
+
+    .boot-dots {
+      display: flex;
+      justify-content: center;
+      gap: 5px;
+      margin-top: 15px;
+    }
+
+    .boot-dots i {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: #cfe0d8;
+      animation: bootDot 1.2s ease-in-out infinite;
+    }
+
+    .boot-dots i:nth-child(2) { animation-delay: .15s; }
+    .boot-dots i:nth-child(3) { animation-delay: .3s; }
+
+    @keyframes bootDot {
+      0%, 100% { opacity: .35; transform: translateY(0); }
+      50% { opacity: 1; transform: translateY(-3px); }
+    }
+
     /* ===== 站点维护遮罩 ===== */
     html[data-maint-init="off"] #maintOverlay { display: none !important; }
 
@@ -793,6 +874,15 @@
   </style>
 </head>
 <body>
+  <!-- 启动校验：加载中期间完成网络波动检测，未出结论前不进入页面 -->
+  <div class="boot-gate" id="bootGate" role="status" aria-live="polite">
+    <div class="boot-card">
+      <div class="boot-spinner" aria-hidden="true"></div>
+      <p class="boot-title">正在加载…</p>
+      <p class="boot-sub">正在校验网络环境，请稍候</p>
+      <div class="boot-dots" aria-hidden="true"><i></i><i></i><i></i></div>
+    </div>
+  </div>
   <main class="page">
     <section class="card">
       <header class="hero">
@@ -1924,6 +2014,7 @@
         if (btn) btn.disabled = true;
 
         lockEverything(g);
+        bootHide();
         try { if (window.speechSynthesis) window.speechSynthesis.cancel(); } catch (e) {}
       }
 
@@ -2060,11 +2151,115 @@
         round = 0;
       }
 
-      restart();
-      tick();
-      loop();
+      // ===== 启动校验：加载中期间做多轮探测，出结论前不放行 =====
+      var bootEl = el('bootGate');
+      var bootDone = false;
+      var BOOT_ROUNDS = 3;        // 加载期间探测 3 轮
+      var BOOT_GAP = 900;         // 每轮间隔（毫秒）
+      var BOOT_MAX = 4800;        // 启动校验最长等待，超时按已得结论放行
+
+      function uniqueIP(list) {
+        var out = [];
+        for (var i = 0; i < list.length; i++) if (out.indexOf(list[i]) < 0) out.push(list[i]);
+        return out;
+      }
+
+      function restoreScroll() {
+        var m = el('maintOverlay');
+        if (m && !m.hidden && m.getAttribute('data-state') !== 'hidden') return;   // 维护卡还在，交回它控制
+        document.documentElement.style.overflow = '';
+      }
+
+      function bootHide() {
+        if (!bootEl || bootEl.hidden) return;
+        bootEl.setAttribute('data-state', 'done');
+        setTimeout(function () { bootEl.hidden = true; restoreScroll(); }, 240);
+      }
+
+      function bootPass(ip, keepPending) {
+        if (bootDone) return;
+        bootDone = true;
+        if (blocked) { bootHide(); return; }
+        bootHide();
+        if (ip) {
+          firstIP = ip;
+          if (!keepPending) writeSig(ip); else pendingIP = ip;
+        }
+        restart();
+        tick();
+        loop();
+      }
+
+      function bootBlock(reason) {
+        if (bootDone) return;
+        bootDone = true;
+        bootHide();
+        gate(reason);
+      }
+
+      function bootCheck() {
+        try { document.documentElement.style.overflow = 'hidden'; } catch (e) {}
+
+        var ips = [];
+        var limitedSeen = false;
+        var startedAt = Date.now();
+        var tries = 0;
+        var settled = false;
+
+        fullCheck();   // 加载期间并行跑一次全量判定（机房/代理/时区）
+
+        function decide() {
+          if (settled || bootDone) return;
+          settled = true;
+          if (blocked) { bootHide(); return; }
+
+          var uniq = uniqueIP(ips);
+          var sig = readSig();
+
+          if (uniq.length >= 2) return bootBlock('页面加载期间网络出口 IP 反复波动，疑似切换节点或抓包转发');
+
+          if (!uniq.length) {
+            if (limitedSeen) return bootPass(null, false);                       // 全被限流，无法判定，交给常驻巡检
+            if (navigator.onLine !== false) return bootBlock('加载期间检测接口全部无法访问，疑似流量被代理或抓包工具截获');
+            return bootPass(null, false);                                        // 设备真离线，不拦
+          }
+
+          var ip = uniq[0];
+          if (sig && sig.ip && sameFamily(sig.ip, ip) && sig.ip !== ip && (Date.now() - (sig.t || 0)) < WINDOW_MS) {
+            var hits = 0;
+            for (var k = 0; k < ips.length; k++) if (ips[k] === ip) hits++;
+            if (hits >= 2) return bootBlock('重新进入页面时网络出口 IP 与上次不一致，疑似开启 VPN 或切换节点');
+            return bootPass(ip, true);                                           // 只出现一次，交常驻巡检二次确认
+          }
+
+          bootPass(ip, false);
+        }
+
+        function step() {
+          if (blocked || bootDone || settled) { if (!bootDone) { settled = true; bootHide(); } return; }
+          if (tries >= BOOT_ROUNDS || Date.now() - startedAt > BOOT_MAX) return decide();
+          tries++;
+
+          fetchIP().then(function (res) {
+            if (settled || bootDone) return;
+            if (res.limited) limitedSeen = true;
+            if (res.ip) ips.push(res.ip);
+            if (uniqueIP(ips).length >= 2) return decide();
+            if (tries >= BOOT_ROUNDS) return decide();
+            setTimeout(step, BOOT_GAP);
+          }).catch(function () {
+            if (tries >= BOOT_ROUNDS) return decide();
+            setTimeout(step, BOOT_GAP);
+          });
+        }
+
+        step();
+      }
+
+      bootCheck();
 
       document.addEventListener('visibilitychange', function () {
+        if (!bootDone) return;
         if (!document.hidden) { restart(); tick(); }
       });
       document.addEventListener('submit', function (e) {
