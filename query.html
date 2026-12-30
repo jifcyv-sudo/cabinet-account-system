@@ -1765,59 +1765,62 @@
   </div>
 
   <script>
-    // 首次轻触页面时语音播报欢迎语（浏览器禁止无手势自动出声，因此只能由第一次点击触发，且只念一次）
+    // 第一次轻触页面时播放欢迎语音（浏览器禁止无手势自动出声，因此只能由首次点击触发，且只播一次）
     (function () {
-      if (!('speechSynthesis' in window)) return;
-
+      var SRC = './assets/audio/welcome.mp3';
       var TEXT = '欢迎使用本站，在输入框中输入有效卡密进行查询，如未获得密钥，请点击购买卡密。';
-      var spoken = false;
+      var done = false;
+
+      var audio = new Audio();
+      audio.preload = 'auto';
+      audio.src = SRC;
 
       function overlayBlocking() {
         var o = document.getElementById('maintOverlay');
         return !!o && !o.hidden && o.getAttribute('data-state') === 'maint';
       }
 
-      function pickVoice() {
-        var list = window.speechSynthesis.getVoices() || [];
-        var i;
-        for (i = 0; i < list.length; i++) {
-          if (/zh[-_]?CN|zh[-_]?Hans|Chinese|普通话|中文/i.test(list[i].lang + ' ' + list[i].name)) return list[i];
-        }
-        for (i = 0; i < list.length; i++) {
-          if (/^zh/i.test(list[i].lang)) return list[i];
-        }
-        return null;
-      }
-
-      function off() {
-        document.removeEventListener('pointerdown', speak, true);
-        document.removeEventListener('touchstart', speak, true);
-        document.removeEventListener('click', speak, true);
-        document.removeEventListener('keydown', speak, true);
-      }
-
-      function speak() {
-        if (spoken) return;
-        if (overlayBlocking()) return;
-        spoken = true;
-        off();
+      // 语音文件不可用时退回系统合成语音
+      function synth() {
+        if (!('speechSynthesis' in window) || typeof SpeechSynthesisUtterance !== 'function') return;
         try {
           var u = new SpeechSynthesisUtterance(TEXT);
           u.lang = 'zh-CN';
           u.rate = 1;
           u.pitch = 1;
-          u.volume = 1;
-          var v = pickVoice();
-          if (v) u.voice = v;
+          var list = window.speechSynthesis.getVoices() || [];
+          for (var i = 0; i < list.length; i++) {
+            if (/zh[-_]?CN|zh[-_]?Hans|Chinese|普通话|中文/i.test(list[i].lang + ' ' + list[i].name)) { u.voice = list[i]; break; }
+          }
           window.speechSynthesis.cancel();
           window.speechSynthesis.speak(u);
         } catch (e) {}
       }
 
-      document.addEventListener('pointerdown', speak, true);
-      document.addEventListener('touchstart', speak, true);
-      document.addEventListener('click', speak, true);
-      document.addEventListener('keydown', speak, true);
+      function off() {
+        document.removeEventListener('pointerdown', trigger, true);
+        document.removeEventListener('touchstart', trigger, true);
+        document.removeEventListener('click', trigger, true);
+        document.removeEventListener('keydown', trigger, true);
+      }
+
+      function trigger() {
+        if (done || overlayBlocking()) return;
+        done = true;
+        off();
+        try {
+          var p = audio.play();
+          if (p && typeof p.then === 'function') p.catch(synth);
+        } catch (e) { synth(); }
+        setTimeout(function () { if (audio.paused && audio.currentTime === 0) synth(); }, 600);
+      }
+
+      audio.addEventListener('error', synth);
+
+      document.addEventListener('pointerdown', trigger, true);
+      document.addEventListener('touchstart', trigger, true);
+      document.addEventListener('click', trigger, true);
+      document.addEventListener('keydown', trigger, true);
     })();
   </script>
 </body>
