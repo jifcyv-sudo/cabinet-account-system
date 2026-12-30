@@ -760,13 +760,13 @@
     .risk-gate {
       position: fixed;
       inset: 0;
-      z-index: 300;
+      z-index: 3000;
       display: grid;
       place-items: center;
       padding: 24px;
-      background: rgba(26, 14, 14, .8);
-      -webkit-backdrop-filter: blur(6px);
-      backdrop-filter: blur(6px);
+      background: #ffffff;
+      overscroll-behavior: none;
+      touch-action: none;
     }
     .risk-gate[hidden] { display: none; }
     .risk-box {
@@ -793,7 +793,6 @@
       background: #fdecec;
       font-size: 28px;
       line-height: 1;
-      animation: banPulse 1.6s ease-in-out infinite;
     }
     .risk-title { font-size: 20px; font-weight: 800; color: #b3261e; letter-spacing: .01em; }
     .risk-desc { margin-top: 10px; font-size: 14px; line-height: 1.7; color: #5b4141; }
@@ -1829,6 +1828,58 @@
 
       function el(id) { return document.getElementById(id); }
 
+      function lockEverything(g) {
+        // 冻结页面滚动
+        document.documentElement.style.overflow = 'hidden';
+        document.body.style.overflow = 'hidden';
+        document.body.style.position = 'fixed';
+        document.body.style.top = '0';
+        document.body.style.left = '0';
+        document.body.style.right = '0';
+        document.body.style.bottom = '0';
+        document.body.style.width = '100%';
+
+        // 禁用全部可交互控件（含链接、输入、按钮、tabindex 元素）
+        var nodes = document.querySelectorAll('input, textarea, select, button, a, [tabindex]');
+        for (var i = 0; i < nodes.length; i++) {
+          var n = nodes[i];
+          if (g && g.contains(n)) continue;
+          try {
+            if ('disabled' in n) n.disabled = true;
+            n.setAttribute('tabindex', '-1');
+            n.setAttribute('aria-disabled', 'true');
+          } catch (e) {}
+          n.style.pointerEvents = 'none';
+        }
+
+        // 拦截一切用户操作（捕获阶段，直接吞掉）
+        var kill = function (e) {
+          if (g && g.contains(e.target)) return;
+          e.preventDefault();
+          e.stopPropagation();
+        };
+        ['pointerdown', 'touchstart', 'mousedown', 'pointerup', 'touchend', 'mouseup',
+         'click', 'dblclick', 'contextmenu', 'wheel', 'touchmove', 'gesturestart',
+         'selectstart', 'dragstart'].forEach(function (t) {
+          document.addEventListener(t, kill, { capture: true, passive: false });
+        });
+        ['keydown', 'keypress', 'keyup'].forEach(function (t) {
+          document.addEventListener(t, function (e) {
+            e.preventDefault();
+            e.stopPropagation();
+          }, { capture: true });
+        });
+        // 阻止焦点移动
+        document.addEventListener('focusin', function (e) {
+          if (g && g.contains(e.target)) return;
+          try { e.target.blur(); } catch (x) {}
+        }, true);
+
+        // 滚回顶部，避免留下滚动痕迹
+        try { window.scrollTo(0, 0); } catch (e) {}
+        try { if (document.activeElement) document.activeElement.blur(); } catch (e) {}
+      }
+
       function gate(reason) {
         if (blocked) return;
         blocked = true;
@@ -1837,13 +1888,15 @@
         var g = el('riskGate');
         var desc = el('riskDesc');
         if (desc) desc.textContent = '系统检测到当前网络环境存在风险（' + reason + '），已立即中止本次访问。';
-        if (g) g.hidden = false;
+        if (el('riskFoot')) el('riskFoot').textContent = '拦截时间：' + new Date().toLocaleString('zh-CN');
+        if (g) { g.hidden = false; }
 
         var input = el('secretKey');
-        if (input) { input.value = ''; input.disabled = true; input.blur(); }
+        if (input) { input.value = ''; input.disabled = true; }
         var btn = el('queryBtn');
         if (btn) btn.disabled = true;
-        document.body.style.overflow = 'hidden';
+
+        lockEverything(g);
         try { if (window.speechSynthesis) window.speechSynthesis.cancel(); } catch (e) {}
       }
 
