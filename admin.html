@@ -387,7 +387,7 @@
         <span class="hint"><span id="banCount">0</span> 个设备被封禁</span>
       </div>
       <div class="ban-search">
-        <input id="banSearchInput" type="text" inputmode="text" autocomplete="off" maxlength="8" placeholder="输入封禁代码，如 R7LE8">
+        <input id="banSearchInput" type="text" inputmode="text" autocomplete="off" maxlength="8" placeholder="输入封禁代码">
         <button class="btn btn-blue" type="button" id="banSearchBtn">搜索</button>
         <button class="btn btn-light" type="button" id="banSearchClear">清空</button>
       </div>
@@ -1463,6 +1463,18 @@ function setAddFieldError(id,message){var input=$(id),field=input&&input.closest
     }
   }
 
+  function markUnbanned(code) {
+    var list = document.querySelectorAll('.ban-unban');
+    for (var i = 0; i < list.length; i++) {
+      if (list[i].getAttribute('data-code') === code) {
+        var tag = document.createElement('span');
+        tag.className = 'ban-flag';
+        tag.textContent = '已解封 · 豁免自动封禁';
+        list[i].parentNode.replaceChild(tag, list[i]);
+      }
+    }
+  }
+
   async function unban(code, btn) {
     if (!code) return;
     btn.disabled = true;
@@ -1470,7 +1482,8 @@ function setAddFieldError(id,message){var input=$(id),field=input&&input.closest
     btn.textContent = '解封中…';
     try {
       await api('/rpc/unban_device', { method: 'POST', body: JSON.stringify({ p_code: code }) });
-      toast('已解封 ' + code);
+      markUnbanned(code);            // 立刻在页面上显示为已解封，不等列表刷新
+      toast('已解封 ' + code + '，该设备约 1~2 秒内自动恢复');
       loadBans();
     } catch (e) {
       btn.disabled = false;
