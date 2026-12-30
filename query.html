@@ -1573,17 +1573,26 @@
 
       function applyMaintenance(on) { setMaintState(on ? 'maint' : 'hidden'); }
 
+      var MAINT_TIMEOUT = '__TIMEOUT__';
+
+      function withTimeout(promise, ms) {
+        return Promise.race([promise, new Promise(function (resolve) {
+          setTimeout(function () { resolve(MAINT_TIMEOUT); }, ms);
+        })]);
+      }
+
       // 两处来源任一开启即视为维修：仓库里的 maintenance.json（改代码时由维护方切换）+ 后台数据库开关
       function checkMaintenance() {
         var fileUrl = CONFIG.MAINT_FILE + '?t=' + Date.now();
         var dbUrl = CONFIG.API_BASE.replace(/\/+$/, '') + '/' + encodeURIComponent(CONFIG.TABLE_NAME) +
           '?select=note&' + encodeURIComponent(CONFIG.KEY_FIELD) + '=eq.' + encodeURIComponent(MAINT_KEY) + '&limit=1';
+        var settled = false;
 
-        var fromFile = fetch(fileUrl, { cache: 'no-store' })
+        var fileP = withTimeout(fetch(fileUrl, { cache: 'no-store' })
           .then(function (res) { return res.ok ? res.json() : null; })
-          .catch(function () { return null; });
+          .catch(function () { return null; }), 2400);
 
-        var fromDb = fetch(dbUrl, {
+        var dbP = withTimeout(fetch(dbUrl, {
           headers: {
             'Accept': 'application/json',
             'apikey': CONFIG.API_KEY,
@@ -1598,19 +1607,30 @@
           try {
             return JSON.parse(rows[0].note || '{}').query === true;
           } catch (e) { return false; }
-        }).catch(function () { return null; });
+        }).catch(function () { return null; }), 2400);
 
-        return Promise.all([fromFile, fromDb]).then(function (res) {
-          var file = res[0];
-          var db = res[1];
+        // 快路径：任一来源先确认“维修中”就立刻盖住页面，不必等另一个
+        fileP.then(function (file) {
+          if (settled || !file || file === MAINT_TIMEOUT) return;
+          if (file.query === true) { settled = true; setMaintState('maint'); }
+        });
+        dbP.then(function (db) {
+          if (settled || db !== true) return;
+          settled = true;
+          setMaintState('maint');
+        });
+
+        return Promise.all([fileP, dbP]).then(function (res) {
+          if (settled) { scheduleMaintPoll(15000); return; }
+          var file = res[0] === MAINT_TIMEOUT ? null : res[0];
+          var db = res[1] === MAINT_TIMEOUT ? null : res[1];
           if (!file && db === null) {
             // 两处都拿不到：不当成“正常”，显示网络异常并缩短重试，避免维护中露出页面
             setMaintState('offline');
             scheduleMaintPoll(5000);
             return;
           }
-          var on = (file && file.query === true) || db === true;
-          applyMaintenance(on);
+          applyMaintenance((file && file.query === true) || db === true);
           scheduleMaintPoll(15000);
         });
       }
