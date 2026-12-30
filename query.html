@@ -583,9 +583,74 @@
       background:
         radial-gradient(680px 420px at 50% 8%, #f3f9f6 0%, rgba(243, 249, 246, 0) 62%),
         var(--bg);
+      opacity: 1;
+      transition: opacity .26s ease;
     }
 
+    .maint-overlay[data-state="hidden"] { opacity: 0; pointer-events: none; }
+
     .maint-overlay[hidden] { display: none; }
+
+    .maint-overlay[data-state="checking"] .maint-box {
+      background: transparent;
+      border-color: transparent;
+      box-shadow: none;
+    }
+
+    .maint-loading {
+      display: grid;
+      justify-items: center;
+      gap: 14px;
+      padding: 6px 0 4px;
+    }
+
+    .maint-spinner {
+      width: 26px;
+      height: 26px;
+      border-radius: 50%;
+      border: 2.6px solid #dcebe4;
+      border-top-color: var(--primary);
+      animation: maintSpin .82s linear infinite;
+    }
+
+    @keyframes maintSpin { to { transform: rotate(360deg); } }
+
+    .maint-loading-text {
+      font-size: 13px;
+      color: var(--muted);
+      letter-spacing: .04em;
+    }
+
+    .maint-alert, .maint-offline { display: none; }
+
+    .maint-overlay[data-state="maint"] .maint-alert,
+    .maint-overlay[data-state="offline"] .maint-offline {
+      display: block;
+      animation: maintRise .34s cubic-bezier(.33, 0, .2, 1) both;
+    }
+
+    .maint-overlay[data-state="maint"] .maint-loading,
+    .maint-overlay[data-state="offline"] .maint-loading { display: none; }
+
+    @keyframes maintRise {
+      from { opacity: 0; transform: translateY(10px); }
+      to { opacity: 1; transform: none; }
+    }
+
+    .maint-retry {
+      margin-top: 18px;
+      padding: 9px 20px;
+      border: 1px solid var(--line);
+      border-radius: 999px;
+      background: #fff;
+      color: var(--primary-dark);
+      font-size: 13.5px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background .2s ease, border-color .2s ease;
+    }
+
+    .maint-retry:active { background: #f1f7f4; border-color: #cfe2d9; }
 
     .maint-box {
       width: 100%;
@@ -610,6 +675,8 @@
     }
 
     .maint-mark svg { width: 26px; height: 26px; }
+
+    .maint-mark--warn { background: #fdf1e7; color: #b45309; }
 
     .maint-title { font-size: 19px; font-weight: 800; letter-spacing: .02em; line-height: 1.35; }
 
@@ -1479,14 +1546,32 @@
       // ===== 站点维护检测：管理员开启后，本页刷新或实时检测即显示维护提示 =====
       var MAINT_KEY = '__SITE_MAINT__';
       var maintTimer = null;
+      var maintHideTimer = null;
 
-      function applyMaintenance(on) {
+      function setMaintState(state) {
         var overlay = document.getElementById('maintOverlay');
         if (!overlay) return;
-        overlay.hidden = !on;
-        document.documentElement.style.overflow = on ? 'hidden' : '';
-        if (on && maintTimer) { clearInterval(maintTimer); maintTimer = null; }
+        if (state === 'hidden') {
+          overlay.setAttribute('data-state', 'hidden');
+          document.documentElement.style.overflow = '';
+          if (maintHideTimer) clearTimeout(maintHideTimer);
+          maintHideTimer = setTimeout(function () {
+            if (overlay.getAttribute('data-state') === 'hidden') overlay.hidden = true;
+          }, 280);
+          return;
+        }
+        if (maintHideTimer) { clearTimeout(maintHideTimer); maintHideTimer = null; }
+        overlay.hidden = false;
+        overlay.setAttribute('data-state', state);
+        document.documentElement.style.overflow = 'hidden';
       }
+
+      function scheduleMaintPoll(ms) {
+        if (maintTimer) clearInterval(maintTimer);
+        maintTimer = setInterval(checkMaintenance, ms);
+      }
+
+      function applyMaintenance(on) { setMaintState(on ? 'maint' : 'hidden'); }
 
       // 两处来源任一开启即视为维修：仓库里的 maintenance.json（改代码时由维护方切换）+ 后台数据库开关
       function checkMaintenance() {
@@ -1518,9 +1603,15 @@
         return Promise.all([fromFile, fromDb]).then(function (res) {
           var file = res[0];
           var db = res[1];
-          if (!file && db === null) return; // 两处都拿不到，保持原状态，避免误报
+          if (!file && db === null) {
+            // 两处都拿不到：不当成“正常”，显示网络异常并缩短重试，避免维护中露出页面
+            setMaintState('offline');
+            scheduleMaintPoll(5000);
+            return;
+          }
           var on = (file && file.query === true) || db === true;
           applyMaintenance(on);
+          scheduleMaintPoll(15000);
         });
       }
 
@@ -1530,7 +1621,14 @@
       document.addEventListener('visibilitychange', function () {
         if (!document.hidden) checkMaintenance();
       });
-      maintTimer = setInterval(checkMaintenance, 15000);
+
+      // “重新连接”按钮（遮罩 DOM 在脚本之后渲染，用事件委托，避免取不到元素）
+      document.addEventListener('click', function (e) {
+        var btn = e.target && e.target.closest ? e.target.closest('#maintRetry') : null;
+        if (!btn) return;
+        setMaintState('checking');
+        checkMaintenance();
+      });
 
       // 购买卡密区域：卷帘门式展开/收起，箭头慢速翻转
       var buyToggle = document.getElementById('buyToggle');
@@ -1544,16 +1642,36 @@
     })();
   </script>
 
-  <div class="maint-overlay" id="maintOverlay" hidden role="alertdialog" aria-modal="true" aria-labelledby="maintTitle">
+  <div class="maint-overlay" id="maintOverlay" data-state="checking" role="alertdialog" aria-modal="true" aria-labelledby="maintTitle">
     <div class="maint-box">
-      <div class="maint-mark" aria-hidden="true">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
-          <path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"></path>
-        </svg>
+      <div class="maint-loading">
+        <span class="maint-spinner" aria-hidden="true"></span>
+        <p class="maint-loading-text">正在加载…</p>
       </div>
-      <h2 class="maint-title" id="maintTitle">本网站正在维修</h2>
-      <p class="maint-desc">等待管理员维修完成，请稍后再刷新本页面。</p>
-      <span class="maint-badge"><i></i>维护中</span>
+      <div class="maint-alert">
+        <div class="maint-mark" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"></path>
+          </svg>
+        </div>
+        <h2 class="maint-title" id="maintTitle">本网站正在维修</h2>
+        <p class="maint-desc">等待管理员维修完成，请稍后再刷新本页面。</p>
+        <span class="maint-badge"><i></i>维护中</span>
+      </div>
+      <div class="maint-offline">
+        <div class="maint-mark maint-mark--warn" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M2.5 9.2a15.5 15.5 0 0 1 19 0"></path>
+            <path d="M6 12.6a10.5 10.5 0 0 1 12 0"></path>
+            <path d="M9.4 16a5.6 5.6 0 0 1 5.2 0"></path>
+            <circle cx="12" cy="19.4" r="1.1" fill="currentColor" stroke="none"></circle>
+            <path d="M3 3l18 18" opacity=".55"></path>
+          </svg>
+        </div>
+        <h2 class="maint-title">网络连接异常</h2>
+        <p class="maint-desc">无法连接服务器，请检查网络后重新连接。</p>
+        <button type="button" class="maint-retry" id="maintRetry">重新连接</button>
+      </div>
     </div>
   </div>
 
