@@ -756,6 +756,50 @@
       .data-row { grid-template-columns: 82px 1fr; }
     }
 
+    /* ===== 风险网络（VPN / 代理 / 抓包环境）拦截层 ===== */
+    .risk-gate {
+      position: fixed;
+      inset: 0;
+      z-index: 300;
+      display: grid;
+      place-items: center;
+      padding: 24px;
+      background: rgba(26, 14, 14, .8);
+      -webkit-backdrop-filter: blur(6px);
+      backdrop-filter: blur(6px);
+    }
+    .risk-gate[hidden] { display: none; }
+    .risk-box {
+      width: 100%;
+      max-width: 340px;
+      background: #fff;
+      border-radius: 20px;
+      padding: 26px 22px 24px;
+      text-align: center;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, .35);
+      animation: riskIn .28s ease-out;
+    }
+    @keyframes riskIn {
+      from { opacity: 0; transform: translateY(12px) scale(.97); }
+      to { opacity: 1; transform: none; }
+    }
+    .risk-ico {
+      width: 56px;
+      height: 56px;
+      margin: 0 auto 14px;
+      display: grid;
+      place-items: center;
+      border-radius: 16px;
+      background: #fdecec;
+      font-size: 28px;
+      line-height: 1;
+      animation: banPulse 1.6s ease-in-out infinite;
+    }
+    .risk-title { font-size: 20px; font-weight: 800; color: #b3261e; letter-spacing: .01em; }
+    .risk-desc { margin-top: 10px; font-size: 14px; line-height: 1.7; color: #5b4141; }
+    .risk-tip { margin-top: 12px; font-size: 12.5px; line-height: 1.75; color: #8a7070; }
+    .risk-foot { margin-top: 14px; font-size: 11.5px; line-height: 1.6; color: #a89a9a; word-break: break-all; }
+
   </style>
 </head>
 <body>
@@ -1764,5 +1808,85 @@
     </div>
   </div>
 
+  <!-- 风险网络拦截：检测到 VPN / 代理 / 抓包环境时立即全屏拦截，不需刷新 -->
+  <div class="risk-gate" id="riskGate" hidden role="alertdialog" aria-modal="true" aria-labelledby="riskTitle">
+    <div class="risk-box">
+      <div class="risk-ico">⛔️</div>
+      <h2 class="risk-title" id="riskTitle">检测到违规作弊行为</h2>
+      <p class="risk-desc" id="riskDesc">系统检测到当前网络环境存在风险，已立即中止本次访问。</p>
+      <p class="risk-tip">请关闭 VPN、代理、抓包工具后，用正常网络重新打开本页。若确认属于误判，请联系客服说明。</p>
+      <p class="risk-foot" id="riskFoot"></p>
+    </div>
+  </div>
+
+  <script>
+    // 风险网络实时巡检：机房/VPN 出口、代理隧道、会话内 IP 跳变、时区矛盾 —— 命中即全屏拦截
+    (function () {
+      var API = 'https://ipwho.is/';
+      var blocked = false;
+      var lastCheck = 0;
+      var firstIP = null;
+
+      function el(id) { return document.getElementById(id); }
+
+      function gate(reason) {
+        if (blocked) return;
+        blocked = true;
+        window.__riskBlocked = true;
+
+        var g = el('riskGate');
+        var desc = el('riskDesc');
+        if (desc) desc.textContent = '系统检测到当前网络环境存在风险（' + reason + '），已立即中止本次访问。';
+        if (g) g.hidden = false;
+
+        var input = el('secretKey');
+        if (input) { input.value = ''; input.disabled = true; input.blur(); }
+        var btn = el('queryBtn');
+        if (btn) btn.disabled = true;
+        document.body.style.overflow = 'hidden';
+        try { if (window.speechSynthesis) window.speechSynthesis.cancel(); } catch (e) {}
+      }
+
+      function check(force) {
+        if (blocked) return;
+        var now = Date.now();
+        if (!force && now - lastCheck < 30000) return;
+        lastCheck = now;
+
+        var ctrl = ('AbortController' in window) ? new AbortController() : null;
+        var timer = ctrl ? setTimeout(function () { ctrl.abort(); }, 6000) : null;
+
+        fetch(API, { cache: 'no-store', signal: ctrl ? ctrl.signal : undefined })
+          .then(function (r) { return r.json(); })
+          .then(function (d) {
+            if (timer) clearTimeout(timer);
+            if (!d || d.success === false) return; // 接口异常不误拦
+            var ip = d.ip || '';
+            var conn = d.connection || {};
+            var org = ((conn.org || '') + ' ' + (conn.isp || '') + ' ' + (conn.domain || '')).toLowerCase();
+            var type = (conn.type || '').toLowerCase();
+
+            if (type === 'hosting') return gate('当前出口 IP 属于数据中心机房');
+            if (/(vpn|proxy|hosting|datacenter|digitalocean|linode|vultr|ovh|m247|choopa|leaseweb|hetzner|nordvpn|expressvpn|surfshark|cyberghost|private internet|azure|amazon|google llc|cloud)/.test(org)) {
+              return gate('当前出口属于代理或 VPN 服务商');
+            }
+            var ipOff = (d.timezone && typeof d.timezone.offset === 'number') ? d.timezone.offset / 3600 : null;
+            var myOff = -new Date().getTimezoneOffset() / 60;
+            if (ipOff !== null && Math.abs(ipOff - myOff) >= 8) return gate('本机时区与网络出口地区相差过大');
+            if (firstIP && ip && ip !== firstIP) return gate('本次访问中网络出口 IP 发生跳变');
+            if (!firstIP) firstIP = ip;
+          })
+          .catch(function () { if (timer) clearTimeout(timer); });
+      }
+
+      // 进页面即检；每 5 分钟复检；切回前台立即复检
+      check(true);
+      setInterval(function () { check(false); }, 60000);
+      document.addEventListener('visibilitychange', function () { if (!document.hidden) check(true); });
+
+      // 命中后禁止任何提交流程
+      document.addEventListener('submit', function (e) { if (blocked) { e.preventDefault(); e.stopPropagation(); } }, true);
+    })();
+  </script>
 </body>
 </html>
