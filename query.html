@@ -1764,5 +1764,61 @@
     </div>
   </div>
 
+  <script>
+    // 首次轻触页面时语音播报欢迎语（浏览器禁止无手势自动出声，因此只能由第一次点击触发，且只念一次）
+    (function () {
+      if (!('speechSynthesis' in window)) return;
+
+      var TEXT = '欢迎使用本站，在输入框中输入有效卡密进行查询，如未获得密钥，请点击购买卡密。';
+      var spoken = false;
+
+      function overlayBlocking() {
+        var o = document.getElementById('maintOverlay');
+        return !!o && !o.hidden && o.getAttribute('data-state') === 'maint';
+      }
+
+      function pickVoice() {
+        var list = window.speechSynthesis.getVoices() || [];
+        var i;
+        for (i = 0; i < list.length; i++) {
+          if (/zh[-_]?CN|zh[-_]?Hans|Chinese|普通话|中文/i.test(list[i].lang + ' ' + list[i].name)) return list[i];
+        }
+        for (i = 0; i < list.length; i++) {
+          if (/^zh/i.test(list[i].lang)) return list[i];
+        }
+        return null;
+      }
+
+      function off() {
+        document.removeEventListener('pointerdown', speak, true);
+        document.removeEventListener('touchstart', speak, true);
+        document.removeEventListener('click', speak, true);
+        document.removeEventListener('keydown', speak, true);
+      }
+
+      function speak() {
+        if (spoken) return;
+        if (overlayBlocking()) return;
+        spoken = true;
+        off();
+        try {
+          var u = new SpeechSynthesisUtterance(TEXT);
+          u.lang = 'zh-CN';
+          u.rate = 1;
+          u.pitch = 1;
+          u.volume = 1;
+          var v = pickVoice();
+          if (v) u.voice = v;
+          window.speechSynthesis.cancel();
+          window.speechSynthesis.speak(u);
+        } catch (e) {}
+      }
+
+      document.addEventListener('pointerdown', speak, true);
+      document.addEventListener('touchstart', speak, true);
+      document.addEventListener('click', speak, true);
+      document.addEventListener('keydown', speak, true);
+    })();
+  </script>
 </body>
 </html>
