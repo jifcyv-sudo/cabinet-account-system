@@ -2275,63 +2275,89 @@
         stabLoop();
       }
 
-      // ===== 校验中网络波动检测：输入卡密后「校验中…」期间额外做一次波动检查 =====
-      var vfBusy = false;
-      var vfLastAt = 0;
+      // ===== 校验中网络波动检测：进入「校验中…」即开启反复检测窗口（每 0.7 秒一轮，持续 6 秒） =====
+      var VF_PERIOD = 700;         // 每轮间隔
+      var VF_WINDOW = 6000;        // 校验触发后持续检测时长
+      var vfUntil = 0;
+      var vfTimer = null;
+      var vfRound = 0;
+      var vfAnchor = 0;
+      var vfIPs = [];              // 本窗口内出现过的出口 IP
+      var vfLat = [];              // 最近 4 个延迟样本
+      var vfMiss = 0;              // 连续拿不到 IP 的轮数
+      var vfPending = null;        // 待二次确认的新 IP
 
       function verifyProbe() {
-        if (blocked || vfBusy) return;
-        if (Date.now() - vfLastAt < 1500) return;   // 连续输入时避免重复触发
-        vfBusy = true;
-        vfLastAt = Date.now();
+        if (blocked) return;
+        var active = (vfTimer !== null) || Date.now() < vfUntil;
+        vfUntil = Date.now() + VF_WINDOW;
+        if (active) return;        // 窗口已开，只延长不重开
 
-        var ips = [];
-        var lat = [];
-        var step = 0;
-        var startedAt = Date.now();
+        vfAnchor = Date.now();
+        vfRound = 0;
+        vfIPs = [];
+        vfLat = [];
+        vfMiss = 0;
+        vfPending = null;
+        vfLoop();
+      }
 
-        function one() {
-          step++;
-          var jobs = [];
-          jobs.push(fetchIP().then(function (res) { if (res.ip) ips.push(res.ip); }));
-          jobs.push(pingOnce().then(function (r) { lat.push(r.ok ? r.ms : STAB_TIMEOUT); }));
+      function vfLoop() {
+        vfTimer = null;
+        if (blocked || Date.now() > vfUntil) return;
+        vfSample();
+        vfRound++;
+        var delay = vfAnchor + vfRound * VF_PERIOD - Date.now();
+        if (delay < 0) delay = 0;
+        vfTimer = setTimeout(vfLoop, delay);
+      }
 
-          Promise.all(jobs).then(function () {
-            if (blocked) { vfBusy = false; return; }
-            if (step >= 3 || Date.now() - startedAt > 2600) return judge();
-            setTimeout(one, 320);
-          }).catch(function () {
-            if (step >= 3) return judge();
-            setTimeout(one, 320);
-          });
-        }
-
-        function judge() {
-          vfBusy = false;
+      function vfSample() {
+        fetchIP().then(function (res) {
           if (blocked) return;
-
-          var uniq = uniqueIP(ips);
-          if (uniq.length >= 2) {
-            return gate('卡密校验期间网络出口 IP 发生波动，疑似切换节点或抓包转发');
+          if (res.limited) { vfMiss = 0; return; }        // 接口被限流，不算异常
+          if (!res.ip) {
+            vfMiss++;
+            if (vfMiss >= 2 && navigator.onLine !== false) {
+              return gate('卡密校验期间检测接口连续无法访问，疑似流量被代理或抓包工具截获');
+            }
+            return;
           }
-          if (uniq.length === 1) {
-            var ip = uniq[0];
-            if (firstIP && sameFamily(firstIP, ip) && ip !== firstIP) {
+          vfMiss = 0;
+          if (vfIPs.indexOf(res.ip) < 0) vfIPs.push(res.ip);
+
+          if (vfIPs.length >= 2) {
+            return gate('卡密校验期间网络出口 IP 反复波动（' + vfIPs.join(' / ') + '），疑似切换节点或抓包转发');
+          }
+          if (firstIP && sameFamily(firstIP, res.ip) && res.ip !== firstIP) {
+            if (vfPending === res.ip) {
               return gate('卡密校验期间网络出口 IP 与本次访问不一致，疑似代理线路切换');
             }
-            if (!firstIP) firstIP = ip;
+            vfPending = res.ip;
+          } else {
+            vfPending = null;
+            if (!firstIP) firstIP = res.ip;
           }
+        }).catch(function () {
+          if (blocked) return;
+          vfMiss++;
+        });
+
+        pingOnce().then(function (r) {
+          if (blocked) return;
+          vfLat.push(r.ok ? r.ms : STAB_TIMEOUT);
+          if (vfLat.length > 4) vfLat.shift();
 
           var lost = 0;
-          for (var i = 0; i < lat.length; i++) if (lat[i] >= STAB_TIMEOUT) lost++;
-          var jit = lat.length > 1 ? Math.max.apply(null, lat) - Math.min.apply(null, lat) : 0;
-          if (lost >= 2) return gate('卡密校验期间网络连续丢包（两次探测全部失败），疑似代理转发或抓包干扰');
-          if (jitterOver(lat) >= 450) {
-            return gate('卡密校验期间网络不稳定（延迟抖动 ' + Math.round(jitterOver(lat)) + 'ms），疑似代理线路或抓包工具干扰');
+          for (var i = 0; i < vfLat.length; i++) if (vfLat[i] >= STAB_TIMEOUT) lost++;
+          if (lost >= 2) {
+            return gate('卡密校验期间网络连续丢包，疑似代理转发或抓包干扰');
           }
-        }
-
-        one();
+          var jit = jitterOver(vfLat);
+          if (jit >= 450) {
+            return gate('卡密校验期间网络不稳定（延迟抖动 ' + Math.round(jit) + 'ms），疑似代理线路或抓包工具干扰');
+          }
+        });
       }
 
       function jitterOver(list) {
