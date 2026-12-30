@@ -1832,6 +1832,7 @@
       var WINDOW_MS = 10 * 60 * 1000;                 // 10 分钟内 IP 变了即视为异常
       var blocked = false;
       var probing = false;
+      var failStreak = 0;   // 连续取不到 IP 的轮数（识别代理/抓包屏蔽检测接口）
       var firstIP = null;
       var fullAt = 0;
       var srcIdx = 0;
@@ -1977,7 +1978,16 @@
 
         fetchIP().then(function (ip) {
           probing = false;
-          if (!ip) return;   // 全部源都失败（可能断网）不误拦
+
+          if (!ip) {
+            failStreak++;
+            // 连续 3 轮（约 9 秒）三个源全都不通，但设备本身在线 → 流量被代理/抓包工具拦截或证书被替换
+            if (failStreak >= 3 && navigator.onLine !== false) {
+              return gate('检测接口连续无法访问，疑似流量被代理或抓包工具截获（证书被替换）');
+            }
+            return;
+          }
+          failStreak = 0;
 
           if (!firstIP) {
             firstIP = ip;
@@ -2000,7 +2010,13 @@
 
           writeSig(ip);
           if (Date.now() - fullAt > 60000) fullCheck(ip);
-        }).catch(function () { probing = false; });
+        }).catch(function () {
+          probing = false;
+          failStreak++;
+          if (failStreak >= 3 && navigator.onLine !== false) {
+            return gate('检测接口连续无法访问，疑似流量被代理或抓包工具截获（证书被替换）');
+          }
+        });
       }
 
       tick();
