@@ -401,7 +401,7 @@
     <section class="card">
       <header class="hero">
         <h1>账号查询</h1>
-        <p class="subtitle">输入卡密和号码，确认后提交系统会返回对应数据</p>
+        <p class="subtitle">输入卡密，确认后提交系统会返回对应数据</p>
       </header>
 
       <form id="queryForm" novalidate>
@@ -411,17 +411,6 @@
             <input id="secretKey" type="text" autocomplete="off" spellcheck="false">
           </div>
           <p class="hint verify-hint" id="verifyHint" role="status" aria-live="polite" hidden></p>
-        </div>
-
-        <div class="field">
-          <div class="field-label-row">
-            <label class="field-label" for="cabinetNo">号码</label>
-            <span class="field-tip">请在 1~10 数字内输入一个数字</span>
-          </div>
-          <div class="input-wrap">
-            <input id="cabinetNo" type="text" inputmode="numeric" autocomplete="off" spellcheck="false" maxlength="3">
-          </div>
-          <p class="field-error" id="cabinetError" hidden>超出数字范围</p>
         </div>
 
         <div class="actions">
@@ -527,14 +516,14 @@
         SETTINGS_TABLE_NAME: 'cabinet_settings',
         GLOBAL_NOTE_RPC: 'get_cabinet_locked_note',
         DEFAULT_NOTE: '首充有效期为24小时，如没有首充就是已到期',
-        VERSION: 'v1.9-20261223-status-priority',
+        VERSION: 'v2.0-20261230-key-only-query',
         TIMEOUT_MS: 15000
       };
 
       var form = document.getElementById('queryForm');
       var keyInput = document.getElementById('secretKey');
-      var cabinetInput = document.getElementById('cabinetNo');
-      var cabinetError = document.getElementById('cabinetError');
+      // 卡密校验通过时自动从数据库记录中取出所属号码，用户无需手动选择
+      var verifiedCabinet = '';
       var queryBtn = document.getElementById('queryBtn');
       var queryBtnText = document.getElementById('queryBtnText');
       var loadingSpinner = document.getElementById('loadingSpinner');
@@ -621,40 +610,6 @@
         var pad = function (n) { return String(n).padStart(2, '0'); };
         return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()) +
           ' ' + pad(d.getHours()) + ':' + pad(d.getMinutes());
-      }
-
-      var CABINET_PATTERN = /^([1-9]|10)$/;
-
-      function isCabinetValid(value) {
-        return CABINET_PATTERN.test(String(value == null ? '' : value).trim());
-      }
-
-      function validateCabinetInput() {
-        var raw = cabinetInput.value.trim();
-
-        if (!raw) {
-          cabinetInput.classList.remove('invalid');
-          cabinetError.hidden = true;
-          cabinetError.textContent = '';
-          return false;
-        }
-
-        if (isCabinetValid(raw)) {
-          cabinetInput.classList.remove('invalid');
-          cabinetError.hidden = true;
-          cabinetError.textContent = '';
-          return true;
-        }
-
-        cabinetInput.classList.add('invalid');
-        cabinetError.textContent = '超出数字范围';
-        cabinetError.hidden = false;
-        return false;
-      }
-
-      function getCabinetValue() {
-        var raw = cabinetInput.value.trim();
-        return isCabinetValid(raw) ? raw : '';
       }
 
       function renderStatusBadges(record) {
@@ -903,7 +858,7 @@
         return requestJson(url + '?' + params.toString(), 'GET');
       }
 
-      function verifyResultMessage(record, cabinetNo) {
+      function verifyResultMessage(record) {
         if (!record) {
           return {
             code: 'verify_not_found',
@@ -912,12 +867,10 @@
           };
         }
 
-        var actualCabinet = String(record.cabinet_no == null ? '' : record.cabinet_no);
+        var actualCabinet = String(record.cabinet_no == null ? '' : record.cabinet_no).trim();
         var status = record[CONFIG.STATUS_FIELD];
         var keyUsed = record[CONFIG.KEY_USED_FIELD] === true || record[CONFIG.KEY_USED_FIELD] === 1 || record[CONFIG.KEY_USED_FIELD] === 'true';
-        var cabinetMatched = !cabinetNo || actualCabinet === String(cabinetNo);
 
-        // 状态异常优先：无论选择哪个号码，都以卡密本身状态为准。
         if (status === 'used' || keyUsed) {
           return {
             code: 'verify_used',
@@ -947,21 +900,19 @@
           };
         }
 
-        // 只有卡密状态正常时，才继续核对号码。
-        if (cabinetNo && !cabinetMatched) {
+        // 号码由卡密自动对应的柜号决定，记录里没有柜号说明数据异常
+        if (!actualCabinet) {
           return {
-            code: 'verify_cabinet_mismatch',
-            type: 'warning',
-            text: '卡密存在，但号码不匹配，请重新选择号码。'
+            code: 'verify_no_cabinet',
+            type: 'error',
+            text: '卡密数据异常，请联系管理员处理。'
           };
         }
 
         return {
           code: 'verify_valid',
           type: 'success',
-          text: cabinetNo
-            ? '卡密有效'
-            : '卡密有效请输入号码'
+          text: '卡密有效，可提交查询'
         };
       }
 
@@ -998,11 +949,10 @@
         cancelAutoVerify();
 
         var key = keyInput.value.trim();
-        var rawCabinet = cabinetInput.value.trim();
-        var cabinetNo = getCabinetValue();
+        // 号码来自卡密自动对应的柜号，不再由用户输入
+        var cabinetNo = verifiedCabinet;
 
         keyInput.classList.remove('invalid');
-        cabinetInput.classList.remove('invalid');
 
         if (!key) {
           keyInput.classList.add('invalid');
@@ -1011,16 +961,9 @@
           return;
         }
 
-        if (!rawCabinet) {
-          cabinetInput.classList.add('invalid');
-          cabinetInput.focus();
-          showMessage('error', '请输入号码。');
-          return;
-        }
-
         if (!cabinetNo) {
-          validateCabinetInput();
-          cabinetInput.focus();
+          showMessage('error', '卡密数据异常，请联系管理员处理。');
+          runAutoVerify();
           return;
         }
 
@@ -1030,7 +973,7 @@
 
         hideResult();
         setLoading(true);
-        showMessage('info', '正在匹配卡密与号码…');
+        showMessage('info', '正在查询，请稍候…');
 
         loadGlobalNote().then(function () {
           return queryRemote(key, cabinetNo);
@@ -1052,7 +995,7 @@
                   source: navigator.userAgent
                 });
               } else {
-                showMessage('error', '未找到匹配数据，请确认卡密和号码是否正确。');
+                showMessage('error', '未找到匹配数据，该卡密可能已被使用或不存在。');
                 writeQueryLog({
                   cabinet_no: String(cabinetNo),
                   secret_key: key,
@@ -1062,7 +1005,7 @@
               }
             }).catch(function () {
               hideResult();
-              showMessage('error', '未找到匹配数据，请确认卡密和号码是否正确。');
+              showMessage('error', '未找到匹配数据，该卡密可能已被使用或不存在。');
               writeQueryLog({
                 cabinet_no: String(cabinetNo),
                 secret_key: key,
@@ -1079,8 +1022,6 @@
           queryCompleted = true;
           keyInput.readOnly = true;
           keyInput.classList.add('is-locked');
-          cabinetInput.readOnly = true;
-          cabinetInput.classList.add('is-locked');
           updateQueryButton();
           runAutoVerify();
           writeQueryLog({
@@ -1148,7 +1089,6 @@
         }
 
         var seq = ++autoVerifySeq;
-        var cabinetNo = getCabinetValue();
         verifyState = 'checking';
         updateQueryButton();
         setVerifyHint('checking', '校验中…');
@@ -1156,13 +1096,15 @@
         verifyRemote(key).then(function (rows) {
           if (seq !== autoVerifySeq || keyInput.value.trim() !== key) return;
           var record = Array.isArray(rows) && rows.length ? rows[0] : null;
-          var result = verifyResultMessage(record, cabinetNo);
-          verifyState = cabinetNo && result.code === 'verify_valid' ? 'valid' : 'invalid';
+          var result = verifyResultMessage(record);
+          verifiedCabinet = record ? String(record.cabinet_no == null ? '' : record.cabinet_no).trim() : '';
+          verifyState = result.code === 'verify_valid' ? 'valid' : 'invalid';
           setVerifyHint(result.type, result.text);
           updateQueryButton();
         }).catch(function (err) {
           if (seq !== autoVerifySeq || keyInput.value.trim() !== key) return;
           console.error('卡密自动校验失败', err);
+          verifiedCabinet = '';
           verifyState = 'error';
           setVerifyHint('error', '卡密自动校验暂时失败，请检查网络。');
           updateQueryButton();
@@ -1191,16 +1133,11 @@
         cancelAutoVerify();
         queryCompleted = false;
         verifyState = 'idle';
+        verifiedCabinet = '';
         keyInput.value = '';
         keyInput.readOnly = false;
         keyInput.classList.remove('is-locked');
-        cabinetInput.value = '';
-        cabinetInput.readOnly = false;
-        cabinetInput.classList.remove('is-locked');
         keyInput.classList.remove('invalid');
-        cabinetInput.classList.remove('invalid');
-        cabinetError.hidden = true;
-        cabinetError.textContent = '';
         hideMessage();
         hideResult();
         resetVerifyHint();
@@ -1208,7 +1145,7 @@
         keyInput.focus();
       }
 
-      // 刷新或重新打开页面时不恢复上次输入，卡密和号码保持空白。
+      // 刷新或重新打开页面时不恢复上次输入，卡密保持空白。
       try { localStorage.removeItem(CONFIG.STORAGE_KEY); } catch (e) {}
 
       clearAll();
@@ -1218,17 +1155,8 @@
         keyInput.classList.remove('invalid');
         scheduleAutoVerify();
       });
-      cabinetInput.addEventListener('input', function () {
-        var filtered = cabinetInput.value.replace(/\D/g, '');
-        if (filtered !== cabinetInput.value) cabinetInput.value = filtered;
-        validateCabinetInput();
-        queryCompleted = false;
-        if (keyInput.value.trim()) {
-          runAutoVerify();
-        } else {
-          verifyState = 'idle';
-          updateQueryButton();
-        }
+      keyInput.addEventListener('change', function () {
+        if (keyInput.value.trim()) runAutoVerify();
       });
     })();
   </script>
