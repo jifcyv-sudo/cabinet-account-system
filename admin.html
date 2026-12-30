@@ -287,6 +287,16 @@
 .risk-desc { margin-top: 10px; font-size: 14px; line-height: 1.7; color: #5b4141; }
 .risk-tip { margin-top: 12px; font-size: 12.5px; line-height: 1.75; color: #8a7070; }
 .risk-foot { margin-top: 14px; font-size: 11.5px; line-height: 1.6; color: #a89a9a; word-break: break-all; }
+
+/* ===== 封禁管理 ===== */
+.ban-tools { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 10px; }
+.ban-tip { font-size: 12px; color: var(--txt-dim); line-height: 1.6; }
+.ban-list { display: flex; flex-direction: column; }
+.ban-row { display: flex; align-items: center; gap: 10px; padding: 11px 0; border-bottom: 1px dashed #d9e2ec; }
+.ban-row:last-child { border-bottom: none; }
+.ban-code { flex: none; font-family: ui-monospace, Menlo, monospace; font-size: 15px; font-weight: 700; letter-spacing: .12em; color: var(--red); background: var(--red-light); padding: 4px 9px; border-radius: 6px; }
+.ban-meta { flex: 1; min-width: 0; font-size: 12px; color: var(--txt-dim); line-height: 1.55; word-break: break-all; }
+.ban-unban { flex: none; padding: 6px 12px; font-size: 12.5px; }
 </style>
 </head>
 <body>
@@ -357,6 +367,18 @@
         </label>
       </div>
       <div class="maint-tip">开启后，对应页面在刷新或实时检测时显示「本网站正在维修，等待管理员维修完成」，关闭后立即恢复正常。</div>
+    </section>
+
+    <section class="panel" id="banPanel">
+      <div class="panel-title">
+        <h3>封禁管理</h3>
+        <span class="hint"><span id="banCount">0</span> 个设备被封禁</span>
+      </div>
+      <div class="ban-tools">
+        <button class="btn btn-light" type="button" id="banRefreshBtn">刷新封禁列表</button>
+        <span class="ban-tip">封禁为永久，按设备记；解封后该设备的不同浏览器都能立刻恢复。</span>
+      </div>
+      <div class="ban-list" id="banList"><div class="empty">正在读取…</div></div>
     </section>
 
     <section class="panel">
@@ -1375,5 +1397,78 @@ function setAddFieldError(id,message){var input=$(id),field=input&&input.closest
       }, true);
     })();
   </script>
+
+<script>
+// ===== 封禁管理：读取封禁列表、按封禁代码解封 =====
+(function () {
+  var box, cnt, loaded = false;
+
+  function api(path, opt) { return supabaseRequest(path, opt); }
+
+  function render(rows) {
+    if (!box) return;
+    var active = (rows || []).filter(function (r) { return r && r.active !== false; });
+    if (cnt) cnt.textContent = String(active.length);
+    if (!active.length) {
+      box.innerHTML = '<div class="empty">暂无封禁设备。</div>';
+      return;
+    }
+    box.innerHTML = active.map(function (r) {
+      return '<div class="ban-row">' +
+        '<span class="ban-code">' + escapeHtml(r.code) + '</span>' +
+        '<span class="ban-meta">' + escapeHtml(formatTime(r.created_at)) + ' · ' + escapeHtml(r.reason || '未记录原因') + '</span>' +
+        '<button class="btn btn-light ban-unban" type="button" data-code="' + escapeHtml(r.code) + '">解封</button>' +
+        '</div>';
+    }).join('');
+  }
+
+  async function loadBans() {
+    if (!box) return;
+    try {
+      var rows = await api('/device_bans?select=code,reason,ua,created_at,active&order=created_at.desc&limit=300');
+      render(rows);
+      loaded = true;
+    } catch (e) {
+      if (!loaded) box.innerHTML = '<div class="empty">读取失败：' + escapeHtml(e && e.message ? e.message : '未知错误') + '</div>';
+    }
+  }
+
+  async function unban(code, btn) {
+    if (!code) return;
+    btn.disabled = true;
+    var old = btn.textContent;
+    btn.textContent = '解封中…';
+    try {
+      await api('/rpc/unban_device', { method: 'POST', body: JSON.stringify({ p_code: code }) });
+      toast('已解封 ' + code);
+      loadBans();
+    } catch (e) {
+      btn.disabled = false;
+      btn.textContent = old;
+      toast('解封失败：' + (e && e.message ? e.message : '未知错误'));
+    }
+  }
+
+  document.addEventListener('DOMContentLoaded', function () {
+    box = document.getElementById('banList');
+    cnt = document.getElementById('banCount');
+    var refresh = document.getElementById('banRefreshBtn');
+    if (refresh) refresh.addEventListener('click', loadBans);
+    if (box) {
+      box.addEventListener('click', function (ev) {
+        var b = ev.target && ev.target.closest ? ev.target.closest('.ban-unban') : null;
+        if (!b) return;
+        unban(b.getAttribute('data-code'), b);
+      });
+    }
+    // 登录进后台后自动加载，并每 12 秒刷新一次
+    setInterval(function () {
+      var page = document.getElementById('adminPage');
+      if (page && page.classList.contains('show')) loadBans();
+    }, 12000);
+    setTimeout(loadBans, 800);
+  });
+})();
+</script>
 </body>
 </html>

@@ -1895,7 +1895,7 @@
       <div class="risk-ico">⛔️</div>
       <h2 class="risk-title" id="riskTitle">检测到违规作弊行为</h2>
       <p class="risk-desc" id="riskDesc">系统检测到当前网络环境存在风险，已立即中止本次访问。</p>
-      <p class="risk-tip">请关闭 VPN、代理、抓包工具后，用正常网络重新打开本页。若确认属于误判，请联系客服说明。</p>
+      <p class="risk-tip" id="riskTip">请关闭 VPN、代理、抓包工具后，用正常网络重新打开本页。若确认属于误判，请联系客服说明。</p>
       <p class="risk-foot" id="riskFoot"></p>
     </div>
   </div>
@@ -1922,6 +1922,14 @@
       var STAB_GAP = 120;          // 每次探测间隔
       var STAB_TIMEOUT = 1200;     // 单次探测超时
       var STAB_PING_URL = 'ping.txt';
+
+      // 设备封禁（永久，跨浏览器：按设备指纹记账）
+      var BAN_KEY = 'cab_ban_v1';
+      var BAN_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+      var BAN_API = 'https://fkerpglcsaiukcxxmvtu.supabase.co/rest/v1/rpc/';
+      var BAN_PUBKEY = 'sb_publishable_7lq0AJ448RD1TSE2uWzN5A_7CHbq4Kd';
+      var banFP = '';
+      var banCode = '';
 
       var blocked = false;
       var probing = false;
@@ -2019,15 +2027,16 @@
         if (blocked) return;
         blocked = true;
         window.__riskBlocked = true;
+        blockedAt = Date.now();
         markSuspect(ip || firstIP);   // 本次被拦的网络不当作下次的可信基线
+
+        var code = registerBan(reason);   // 生成并上报 5 位封禁代码，永久封禁设备
 
         var g = el('riskGate');
         var desc = el('riskDesc');
         if (desc) desc.textContent = '系统检测到当前网络环境存在风险（' + reason + '），已立即中止本次访问。';
-        if (el('riskFoot')) {
-          var showIP = ip || firstIP || '';
-          el('riskFoot').textContent = showIP ? ('IP：' + showIP) : 'IP：未获取到';
-        }
+        if (el('riskTip')) el('riskTip').textContent = '该设备已被永久封禁，换网络、换浏览器、清缓存都不起作用。如需申诉，请联系客服并提供下方封禁代码。';
+        if (el('riskFoot')) el('riskFoot').textContent = '封禁代码：' + code;
         if (g) g.hidden = false;
 
         var input = el('secretKey');
@@ -2383,6 +2392,156 @@
 
       window.__riskVerifyCheck = verifyProbe;
 
+      // ===== 设备封禁：命中即生成 5 位封禁代码并永久封禁该设备 =====
+      function hashStr(str) {
+        var h1 = 0x811c9dc5, h2 = 5381;
+        for (var i = 0; i < str.length; i++) {
+          var c = str.charCodeAt(i);
+          h1 = (h1 ^ c) >>> 0; h1 = (h1 * 16777619) >>> 0;
+          h2 = ((h2 << 5) + h2 + c) >>> 0;
+        }
+        return ('00000000' + h1.toString(16)).slice(-8) + ('00000000' + h2.toString(16)).slice(-8);
+      }
+
+      function deviceFP() {
+        if (banFP) return banFP;
+        var parts = [];
+        try {
+          parts.push('scr' + screen.width + 'x' + screen.height + 'x' + (screen.availWidth || 0) + 'x' + (screen.availHeight || 0));
+          parts.push('dpr' + (window.devicePixelRatio || 1));
+          parts.push('cd' + (screen.colorDepth || 0));
+          parts.push('tz' + (Intl.DateTimeFormat().resolvedOptions().timeZone || ''));
+          parts.push('lg' + (navigator.language || '') + (navigator.languages || []).join(','));
+          parts.push('pf' + (navigator.platform || ''));
+          parts.push('hc' + (navigator.hardwareConcurrency || 0));
+          parts.push('dm' + (navigator.deviceMemory || 0));
+          parts.push('tp' + (navigator.maxTouchPoints || 0));
+        } catch (e) {}
+        try {
+          var cv = document.createElement('canvas');
+          cv.width = 200; cv.height = 40;
+          var ctx = cv.getContext('2d');
+          ctx.textBaseline = 'top';
+          ctx.font = '14px Arial';
+          ctx.fillStyle = '#0e9f6e';
+          ctx.fillText('bomtoon-fp-2026', 2, 2);
+          parts.push('cv' + hashStr(cv.toDataURL()));
+        } catch (e) {}
+        try {
+          var gcv = document.createElement('canvas');
+          var gl = gcv.getContext('webgl') || gcv.getContext('experimental-webgl');
+          if (gl) {
+            var dbg = gl.getExtension('WEBGL_debug_renderer_info');
+            parts.push('gl' + (dbg ? gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER)));
+          }
+        } catch (e) {}
+        banFP = 'd' + hashStr(parts.join('|'));
+        return banFP;
+      }
+
+      function banRpc(name, body) {
+        var ctrl = ('AbortController' in window) ? new AbortController() : null;
+        var t = ctrl ? setTimeout(function () { ctrl.abort(); }, 6000) : null;
+        return fetch(BAN_API + name, {
+          method: 'POST',
+          cache: 'no-store',
+          headers: {
+            'Content-Type': 'application/json',
+            'apikey': BAN_PUBKEY,
+            'Authorization': 'Bearer ' + BAN_PUBKEY
+          },
+          body: JSON.stringify(body || {}),
+          signal: ctrl ? ctrl.signal : undefined
+        }).then(function (r) {
+          if (t) clearTimeout(t);
+          if (!r.ok) throw new Error('rpc ' + r.status);
+          return r.json();
+        }).catch(function (e) { if (t) clearTimeout(t); throw e; });
+      }
+
+      function readLocalBan() {
+        try { return JSON.parse(localStorage.getItem(BAN_KEY) || 'null'); } catch (e) { return null; }
+      }
+
+      function saveLocalBan(code) {
+        try { localStorage.setItem(BAN_KEY, JSON.stringify({ code: code, at: Date.now() })); } catch (e) {}
+      }
+
+      function clearLocalBan() {
+        try { localStorage.removeItem(BAN_KEY); } catch (e) {}
+      }
+
+      function genBanCode() {
+        var out = '';
+        var buf = null;
+        try {
+          buf = new Uint32Array(5);
+          (window.crypto || window.msCrypto).getRandomValues(buf);
+        } catch (e) { buf = null; }
+        for (var i = 0; i < 5; i++) {
+          var n = buf ? buf[i] : Math.floor(Math.random() * 4294967296);
+          out += BAN_ALPHABET.charAt(n % BAN_ALPHABET.length);
+        }
+        return out;
+      }
+
+      // 生成并上报封禁代码（同一设备只发一次）
+      function registerBan(reason) {
+        if (banCode) return banCode;
+        banCode = genBanCode();
+        saveLocalBan(banCode);
+        banRpc('ban_device', {
+          p_fp: deviceFP(),
+          p_code: banCode,
+          p_reason: String(reason || '').slice(0, 200),
+          p_ua: String(navigator.userAgent || '').slice(0, 200)
+        }).catch(function () {});
+        return banCode;
+      }
+
+      // 永久封禁页：不管网络是否正常都只显示这一页
+      function showBanPage(code) {
+        banned = true;
+        blocked = true;
+        window.__riskBlocked = true;
+        blockedAt = Date.now();
+
+        var g = el('riskGate');
+        if (el('riskTitle')) el('riskTitle').textContent = '因作弊违规已被封禁';
+        if (el('riskDesc')) el('riskDesc').textContent = '该设备检测到违规作弊行为，已被永久封禁，本站不再提供任何服务。';
+        if (el('riskTip')) el('riskTip').textContent = '如需申诉，请联系客服并提供下方封禁代码。解封前换网络、换浏览器、清缓存都不起作用。';
+        if (el('riskFoot')) el('riskFoot').textContent = '封禁代码：' + (code || '未知');
+
+        var input = el('secretKey');
+        if (input) { input.value = ''; input.disabled = true; }
+        var btn = el('queryBtn');
+        if (btn) btn.disabled = true;
+
+        if (g) g.hidden = false;
+        lockEverything(g);
+        bootHide();
+      }
+
+      function startBanCheck() {
+        var local = readLocalBan();
+        if (local && local.code) showBanPage(local.code);   // 先本地生效，随后以服务器为准
+
+        banRpc('check_ban', { p_fp: deviceFP() }).then(function (d) {
+          if (d && d.banned) {
+            saveLocalBan(d.code);
+            showBanPage(d.code);
+            return;
+          }
+          if (local && local.code && !banned) {            // 已被管理员解封，本地标记作废
+            clearLocalBan();
+            location.reload();
+          }
+        }).catch(function () {});
+      }
+
+      var banned = false;
+      var blockedAt = 0;
+
       // ===== 启动校验：加载中期间做多轮探测，出结论前不放行 =====
       var bootEl = el('bootGate');
       var bootDone = false;
@@ -2492,6 +2651,7 @@
         step();
       }
 
+      startBanCheck();
       bootCheck();
 
       document.addEventListener('visibilitychange', function () {
