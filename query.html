@@ -830,6 +830,8 @@
         STORAGE_KEY: 'cabinet_query_last_key_v1',
         SETTINGS_TABLE_NAME: 'cabinet_settings',
         GLOBAL_NOTE_RPC: 'get_cabinet_locked_note',
+        // 维护状态文件（与代码一起推送，改代码时可自动开关）
+        MAINT_FILE: 'https://jifcyv-sudo.github.io/cabinet-account-system/maintenance.json',
         DEFAULT_NOTE: '首充有效期为24小时，如没有首充就是已到期',
         VERSION: 'v2.0-20261230-key-only-query',
         TIMEOUT_MS: 15000
@@ -1486,10 +1488,17 @@
         if (on && maintTimer) { clearInterval(maintTimer); maintTimer = null; }
       }
 
+      // 两处来源任一开启即视为维修：仓库里的 maintenance.json（改代码时由维护方切换）+ 后台数据库开关
       function checkMaintenance() {
-        var url = CONFIG.API_BASE.replace(/\/+$/, '') + '/' + encodeURIComponent(CONFIG.TABLE_NAME) +
+        var fileUrl = CONFIG.MAINT_FILE + '?t=' + Date.now();
+        var dbUrl = CONFIG.API_BASE.replace(/\/+$/, '') + '/' + encodeURIComponent(CONFIG.TABLE_NAME) +
           '?select=note&' + encodeURIComponent(CONFIG.KEY_FIELD) + '=eq.' + encodeURIComponent(MAINT_KEY) + '&limit=1';
-        return fetch(url, {
+
+        var fromFile = fetch(fileUrl, { cache: 'no-store' })
+          .then(function (res) { return res.ok ? res.json() : null; })
+          .catch(function () { return null; });
+
+        var fromDb = fetch(dbUrl, {
           headers: {
             'Accept': 'application/json',
             'apikey': CONFIG.API_KEY,
@@ -1500,16 +1509,18 @@
           if (!res.ok) return null;
           return res.json();
         }).then(function (rows) {
-          if (!Array.isArray(rows)) return;
-          var on = false;
-          if (rows.length) {
-            try {
-              on = JSON.parse(rows[0].note || '{}').query === true;
-            } catch (e) { on = false; }
-          }
+          if (!Array.isArray(rows) || !rows.length) return false;
+          try {
+            return JSON.parse(rows[0].note || '{}').query === true;
+          } catch (e) { return false; }
+        }).catch(function () { return null; });
+
+        return Promise.all([fromFile, fromDb]).then(function (res) {
+          var file = res[0];
+          var db = res[1];
+          if (!file && db === null) return; // 两处都拿不到，保持原状态，避免误报
+          var on = (file && file.query === true) || db === true;
           applyMaintenance(on);
-        }).catch(function () {
-          // 网络异常时不误报维修，保持原状态
         });
       }
 
