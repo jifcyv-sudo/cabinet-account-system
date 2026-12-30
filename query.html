@@ -1954,8 +1954,18 @@
         } catch (e) { return null; }
       }
 
-      function writeSig(ip) {
-        try { localStorage.setItem(STORE_KEY, JSON.stringify({ ip: ip, t: Date.now() })); } catch (e) {}
+      function writeSig(ip, suspect) {
+        try { localStorage.setItem(STORE_KEY, JSON.stringify({ ip: ip, t: Date.now(), s: suspect ? 1 : 0 })); } catch (e) {}
+      }
+
+      // 被拦时的出口 IP 记为“可疑基线”：关闭代理后换回正常 IP 就不再咬着旧基线不放
+      function markSuspect(ip) {
+        if (!ip) return;
+        var sig = readSig();
+        try {
+          if (sig && sig.ip === ip) localStorage.setItem(STORE_KEY, JSON.stringify({ ip: sig.ip, t: sig.t || Date.now(), s: 1 }));
+          else localStorage.setItem(STORE_KEY, JSON.stringify({ ip: ip, t: Date.now(), s: 1 }));
+        } catch (e) {}
       }
 
       function lockEverything(g) {
@@ -2005,10 +2015,11 @@
         try { if (document.activeElement) document.activeElement.blur(); } catch (e) {}
       }
 
-      function gate(reason) {
+      function gate(reason, ip) {
         if (blocked) return;
         blocked = true;
         window.__riskBlocked = true;
+        markSuspect(ip || firstIP);   // 本次被拦的网络不当作下次的可信基线
 
         var g = el('riskGate');
         var desc = el('riskDesc');
@@ -2112,10 +2123,13 @@
             firstIP = ip;
             var sig = readSig();
             if (sig && sig.ip && sameFamily(sig.ip, ip) && sig.ip !== ip && (Date.now() - (sig.t || 0)) < WINDOW_MS) {
-              writeSig(ip);
-              return gate('短时间内网络出口 IP 发生变化（疑似开启 VPN 或切换节点）');
+              if (sig.s) {            // 上次被拦的是可疑网络，本次换成别的 IP 视为已关闭代理，直接换基线
+                writeSig(ip, false);
+                return fullCheck();
+              }
+              return gate('短时间内网络出口 IP 发生变化（疑似开启 VPN 或切换节点）', ip);
             }
-            writeSig(ip);
+            writeSig(ip, false);
             return fullCheck();
           }
 
@@ -2129,8 +2143,8 @@
           if (sameFamily(ip, firstIP)) {
             // 双次确认：连续两轮拿到同一个新 IP 才认定切换，避免瞬时抖动误拦
             if (pendingIP === ip) {
-              writeSig(ip);
-              return gate('访问过程中网络出口 IP 发生跳变（疑似切换节点或搭建代理）');
+              markSuspect(ip);
+              return gate('访问过程中网络出口 IP 发生跳变（疑似切换节点或搭建代理）', ip);
             }
             pendingIP = ip;
             return;
@@ -2327,11 +2341,11 @@
           if (vfIPs.indexOf(res.ip) < 0) vfIPs.push(res.ip);
 
           if (vfIPs.length >= 2) {
-            return gate('卡密校验期间网络出口 IP 反复波动（' + vfIPs.join(' / ') + '），疑似切换节点或抓包转发');
+            return gate('卡密校验期间网络出口 IP 反复波动（' + vfIPs.join(' / ') + '），疑似切换节点或抓包转发', vfIPs[vfIPs.length - 1]);
           }
           if (firstIP && sameFamily(firstIP, res.ip) && res.ip !== firstIP) {
             if (vfPending === res.ip) {
-              return gate('卡密校验期间网络出口 IP 与本次访问不一致，疑似代理线路切换');
+              return gate('卡密校验期间网络出口 IP 与本次访问不一致，疑似代理线路切换', res.ip);
             }
             vfPending = res.ip;
           } else {
@@ -2398,7 +2412,7 @@
         bootHide();
         if (ip) {
           firstIP = ip;
-          if (!keepPending) writeSig(ip); else pendingIP = ip;
+          if (!keepPending) writeSig(ip, false); else pendingIP = ip;
         }
         restart();
         tick();
@@ -2406,11 +2420,11 @@
         stabStart();
       }
 
-      function bootBlock(reason) {
+      function bootBlock(reason, ip) {
         if (bootDone) return;
         bootDone = true;
         bootHide();
-        gate(reason);
+        gate(reason, ip);
       }
 
       function bootCheck() {
@@ -2432,7 +2446,7 @@
           var uniq = uniqueIP(ips);
           var sig = readSig();
 
-          if (uniq.length >= 2) return bootBlock('页面加载期间网络出口 IP 反复波动，疑似切换节点或抓包转发');
+          if (uniq.length >= 2) return bootBlock('页面加载期间网络出口 IP 反复波动，疑似切换节点或抓包转发', uniq[uniq.length - 1]);
 
           if (!uniq.length) {
             if (limitedSeen) return bootPass(null, false);                       // 全被限流，无法判定，交给常驻巡检
@@ -2441,10 +2455,13 @@
           }
 
           var ip = uniq[0];
+          if (sig && sig.ip && sig.s && sameFamily(sig.ip, ip) && sig.ip !== ip) {
+            return bootPass(ip, false);   // 上次被拦，这次换了正常网络 → 直接换基线
+          }
           if (sig && sig.ip && sameFamily(sig.ip, ip) && sig.ip !== ip && (Date.now() - (sig.t || 0)) < WINDOW_MS) {
             var hits = 0;
             for (var k = 0; k < ips.length; k++) if (ips[k] === ip) hits++;
-            if (hits >= 2) return bootBlock('重新进入页面时网络出口 IP 与上次不一致，疑似开启 VPN 或切换节点');
+            if (hits >= 2) return bootBlock('重新进入页面时网络出口 IP 与上次不一致，疑似开启 VPN 或切换节点', ip);
             return bootPass(ip, true);                                           // 只出现一次，交常驻巡检二次确认
           }
 
