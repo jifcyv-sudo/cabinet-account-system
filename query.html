@@ -910,6 +910,8 @@
         STORAGE_KEY: 'cabinet_query_last_key_v1',
         SETTINGS_TABLE_NAME: 'cabinet_settings',
         GLOBAL_NOTE_RPC: 'get_cabinet_locked_note',
+        // 卡密校验函数（security definer，只能按精确卡密查询，无法列举库存）
+        VERIFY_RPC: 'verify_cabinet_key',
         // 维护状态文件（与代码一起推送，改代码时可自动开关）
         MAINT_FILE: 'https://jifcyv-sudo.github.io/cabinet-account-system/maintenance.json',
         DEFAULT_NOTE: '首充有效期为24小时，如没有首充就是已到期',
@@ -1244,7 +1246,9 @@
         return requestJson(buildQueryUrl(), 'POST', buildQueryBody(key, cabinetNo));
       }
 
-      function verifyRemote(key) {
+      // 卡密校验优先走数据库函数：只有拿到准确卡密才能问出结果，无法列举库存
+      // 旧库还没建函数时自动退回按列读表，保证前端不报错
+      function verifyRemoteLegacy(key) {
         var url = CONFIG.API_BASE.replace(/\/+$/, '') + '/' + encodeURIComponent(CONFIG.TABLE_NAME);
         var params = new URLSearchParams();
         params.set('apikey', CONFIG.API_KEY);
@@ -1253,6 +1257,18 @@
         params.set('order', 'updated_at.desc');
         params.set('limit', '1');
         return requestJson(url + '?' + params.toString(), 'GET');
+      }
+
+      function verifyRemote(key) {
+        var rpcUrl = CONFIG.API_BASE.replace(/\/+$/, '') + '/rpc/' + encodeURIComponent(CONFIG.VERIFY_RPC);
+        var body = JSON.stringify({ p_secret_key: key });
+        return requestJson(rpcUrl, 'POST', body).then(function (rows) {
+          return Array.isArray(rows) ? rows : [];
+        }).catch(function (rpcError) {
+          return verifyRemoteLegacy(key).catch(function () {
+            throw rpcError;
+          });
+        });
       }
 
       function verifyResultMessage(record) {
@@ -1325,14 +1341,7 @@
       }
 
       function findStatusRecord(key) {
-        var url = CONFIG.API_BASE.replace(/\/+$/, '') + '/' + encodeURIComponent(CONFIG.TABLE_NAME);
-        var params = new URLSearchParams();
-        params.set('apikey', CONFIG.API_KEY);
-        params.set(CONFIG.KEY_FIELD, 'eq.' + key);
-        params.set('select', 'cabinet_no,status,key_used,banned_until,ban_reason');
-        params.set('order', 'updated_at.desc');
-        params.set('limit', '1');
-        return requestJson(url + '?' + params.toString(), 'GET');
+        return verifyRemote(key);
       }
 
       function handleQuery(event) {
