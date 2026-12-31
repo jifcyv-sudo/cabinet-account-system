@@ -2030,6 +2030,7 @@
       <p class="risk-tip" id="riskTip">请关闭 VPN、代理、抓包工具后，用正常网络重新打开本页。若确认属于误判，请联系客服说明。</p>
       <p class="risk-foot" id="riskFoot"></p>
       <p class="risk-sync" id="riskSync"></p>
+      <p class="risk-sync" id="riskScore" hidden></p>
 
       <div class="risk-progress" id="riskProgress">
         <div class="risk-bar"><i id="riskBarFill"></i></div>
@@ -2082,6 +2083,10 @@
       var BAN_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
       var BAN_API = 'https://fkerpglcsaiukcxxmvtu.supabase.co/rest/v1/rpc/';
       var BAN_PUBKEY = 'sb_publishable_7lq0AJ448RD1TSE2uWzN5A_7CHbq4Kd';
+      // 黑名单/风险值：多次违规累计，拉满后一点点小动作就直接封
+      var RISK_KEY = 'cab_risk_v1';
+      var BLACKLIST_AT = 70;     // ≥70 黑名单：零容忍
+      var WATCH_AT = 40;         // ≥40 高度警惕：阈值减半
       var banFP = '';
       var banCode = '';
 
@@ -2202,6 +2207,7 @@
         var g = el('riskGate');
         var desc = el('riskDesc');
         if (desc) desc.textContent = '系统检测到当前网络环境存在风险（' + reason + '），已立即中止本次访问。';
+        if (isBlack() && desc) desc.textContent = '该设备违规次数过多，风险值已入黑名单，任何异常动作都会立即封禁（' + reason + '）。';
         if (el('riskTip')) el('riskTip').textContent = '该设备已被永久封禁，换网络、换浏览器、清缓存都不起作用。如需申诉，请联系客服并提供下方封禁代码。';
         if (el('riskFoot')) el('riskFoot').textContent = '封禁代码：' + code;
         if (el('appealWrap')) el('appealWrap').hidden = true;
@@ -2322,12 +2328,18 @@
           }
 
           if (sameFamily(ip, firstIP)) {
+            // 黑名单设备不做双次确认：IP 一变就直接封
+            if (isBlack()) {
+              markSuspect(ip);
+              return gate('网络出口 IP 发生变化（黑名单设备，零容忍）', ip);
+            }
             // 双次确认：连续两轮拿到同一个新 IP 才认定切换，避免瞬时抖动误拦
             if (pendingIP === ip) {
               markSuspect(ip);
               return gate('访问过程中网络出口 IP 发生跳变（疑似切换节点或搭建代理）', ip);
             }
             pendingIP = ip;
+            riskHit('出口IP波动');   // 只变了一次：先记账，下次再变就封
             return;
           }
         }).catch(function () {
@@ -2436,9 +2448,10 @@
 
           if (unstable) {
             stabStreak++;
-            if (stabStreak >= 2) {
+            if (stabStreak >= (isBlack() ? 1 : 2)) {   // 黑名单设备：一次抖动就封
               return gate('网络波动不稳定（延迟抖动 ' + Math.round(jitter) + 'ms，均值 ' + Math.round(avg) + 'ms），疑似代理线路或抓包工具干扰');
             }
+            riskHit('网络抖动');
           } else {
             stabStreak = 0;
             if (fails === 0 && got.length) {
@@ -2604,8 +2617,11 @@
           if (now - vfFailMap[kk] > VF_FAIL_WINDOW) { delete vfFailMap[kk]; continue; }
           n++;
         }
-        if (n > VF_FAIL_LIMIT) {
+        var vfLim = isBlack() ? 1 : (isWatch() ? 4 : VF_FAIL_LIMIT);
+        if (n > vfLim) {
           gate('3 分钟内试过 ' + n + ' 个不同的无效卡密，疑似脚本暴力试卡或抓包重放');
+        } else if (n > 2) {
+          riskHit('试错卡密');
         }
       };
 
@@ -2617,8 +2633,11 @@
         arr = arr.filter(function (t) { return typeof t === 'number' && now - t < 30000; });
         arr.push(now);
         try { localStorage.setItem(BOOT_KEY, JSON.stringify(arr.slice(-12))); } catch (e) {}
-        if (arr.length >= 16) {
+        var lim = isBlack() ? 3 : (isWatch() ? 8 : 16);   // 黑名单设备零容忍：30 秒刷 3 次就封
+        if (arr.length >= lim) {
           gate('30 秒内已刷新本站 ' + arr.length + ' 次，疑似抓包复现或脚本轮询');
+        } else if (arr.length >= Math.max(4, lim - 4)) {
+          riskHit('刷新偏快');                              // 还没到封的红线，先记账攒风险
         }
       }
 
@@ -2748,6 +2767,71 @@
         banCookieClear();
       }
 
+      // ===== 设备风险值（0-100）与 IP 黑名单 =====
+      // 规则：被封一次 +28；小动作（IP 抖动、刷新偏多、偶发丢包、试错卡密）每次 +7；
+      //      服务器每天自动降 2 分（长期不犯事会慢慢洗白）。≥70 进黑名单，一点点异常立刻封。
+      function riskRead() {
+        try {
+          var o = JSON.parse(localStorage.getItem(RISK_KEY) || 'null');
+          if (!o || typeof o.risk !== 'number') return { risk: 0, black: false, at: 0 };
+          var days = Math.floor(Math.max(0, Date.now() - (o.at || 0)) / 86400000);
+          var risk = Math.max(0, Math.round(o.risk - days * 2));
+          return { risk: risk, black: risk >= BLACKLIST_AT, at: o.at || 0 };
+        } catch (e) { return { risk: 0, black: false, at: 0 }; }
+      }
+
+      function riskSave(risk) {
+        var r = Math.max(0, Math.min(100, Math.round(risk || 0)));
+        try { localStorage.setItem(RISK_KEY, JSON.stringify({ risk: r, at: Date.now() })); } catch (e) {}
+        paintRisk(r);
+        return r;
+      }
+
+      function paintRisk(r) {
+        var n = el('riskScore');
+        if (!n) return;
+        var tag = r >= BLACKLIST_AT ? '黑名单（零容忍）' : (r >= WATCH_AT ? '高度警惕' : '正常');
+        n.textContent = '设备风险值 ' + r + '/100 · ' + tag;
+        n.hidden = false;
+      }
+
+      function applyRisk(d) {
+        if (!d || typeof d.risk !== 'number') return null;
+        return riskSave(d.risk);
+      }
+
+      function isBlack() { return riskRead().black; }
+      function isWatch() { return riskRead().risk >= WATCH_AT; }
+
+      function currentIP() {
+        try { var s = readSig(); return firstIP || (s && s.ip) || ''; } catch (e) { return ''; }
+      }
+
+      var riskHitAt = 0, riskHitBusy = false;
+
+      // 小动作记账：只在"还没被封"的时候累计，攒满直接拉黑
+      function riskHit(kind) {
+        if (inUnbanGrace()) return;                 // 刚解封的 10 分钟内不记，避免一出狱又被累积分封回去
+        var now = Date.now();
+        if (riskHitBusy || now - riskHitAt < 5000) return;
+        riskHitBusy = true; riskHitAt = now;
+        banRpc('risk_hit', {
+          p_fp: deviceFP(), p_ip: currentIP(),
+          p_kind: String(kind || 'strike').slice(0, 40), p_weight: 7
+        }).then(function (d) {
+          riskHitBusy = false;
+          var r = applyRisk(d);
+          if (r !== null && r >= BLACKLIST_AT) gate('设备风险值已满（多次违规累计，已进入黑名单）');
+        }).catch(function () { riskHitBusy = false; });
+      }
+
+      // 从服务器取权威风险值（进站、进封禁页时各同步一次）
+      function riskSync() {
+        banRpc('risk_read', { p_fp: deviceFP(), p_ip: currentIP() })
+          .then(function (d) { applyRisk(d); })
+          .catch(function () {});
+      }
+
       function genBanCode() {
         var out = '';
         var buf = null;
@@ -2859,20 +2943,32 @@
 
       var banPushAttempted = false;
 
+      var banNoIp = false;   // 旧库（ban_device 只有 4 个参数）兼容开关
+
       function pushBan(code, reason, fp) {
         if (!code) return;
         banPushAttempted = true;
-        banRpc('ban_device', {
+        var body = {
           p_fp: fp || deviceFP(),
           p_code: code,
           p_reason: String(reason || '').slice(0, 200),
           p_ua: String(navigator.userAgent || '').slice(0, 200)
-        }).then(function (d) {
+        };
+        if (!banNoIp) body.p_ip = currentIP();
+        banRpc('ban_device', body).then(function (d) {
+          applyRisk(d);   // 服务器会把"第几次被封 + 同 IP 违规次数"折成风险值回传
           if (d && d.code && d.code !== code) adoptBanCode(d.code);   // 服务器给了权威代码就跟着它走
           if (d && (d.ok === true || d.success === true)) { banPushTries = 0; syncConfirm(); return; }
           setSyncState('封禁记录：服务器未确认，正在重试');
           scheduleBanPush(code, reason, fp);
         }).catch(function () {
+          // 数据库里还是 4 参数的旧函数（还没跑新 SQL）时，去掉 p_ip 再试一次，不能让封禁写不进去
+          if (!banNoIp) {
+            banNoIp = true;
+            setSyncState('封禁记录：正在兼容旧接口重试');
+            setTimeout(function () { pushBan(code, reason, fp); }, 400);
+            return;
+          }
           setSyncState('封禁记录：同步失败，正在重试');
           scheduleBanPush(code, reason, fp);
         });
@@ -2942,6 +3038,7 @@
         if (btn) btn.disabled = true;
 
         if (g) g.hidden = false;
+        paintRisk(riskRead().risk);
         startSyncProgress(code);
         lockEverything(g);
         bootHide();
@@ -3174,6 +3271,7 @@
           // 盲目 upsert 会把它重新改成 active=true，等于自己又把自己封回去。
           // 补写只在 serverBanCheck 判定"服务器压根没有这条记录"时才做。
         }
+        riskSync();                           // 拉一次权威风险值：决定这次的容忍度
         serverBanCheck();                     // 再和服务端对一次
       }
 
