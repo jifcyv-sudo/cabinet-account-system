@@ -900,6 +900,32 @@
     .risk-foot { margin-top: 14px; font-size: 11.5px; line-height: 1.6; color: #a89a9a; word-break: break-all; }
     .risk-sync { margin-top: 6px; font-size: 11px; line-height: 1.5; color: #b9a6a6; }
 
+    /* 封禁记录写入服务器的进度条 */
+    .risk-progress { margin-top: 16px; }
+    .risk-bar {
+      position: relative;
+      height: 7px;
+      border-radius: 99px;
+      background: #f1eaea;
+      overflow: hidden;
+    }
+    .risk-bar > i {
+      display: block;
+      height: 100%;
+      width: 0%;
+      border-radius: 99px;
+      background: linear-gradient(90deg, #e5484d, #f0777a);
+      transition: width .25s linear;
+    }
+    .risk-bar > i.done { background: linear-gradient(90deg, #16a34a, #34d399); }
+    .risk-bar > i.stalled { background: #c9bcbc; }
+    .risk-progress-text {
+      margin-top: 8px;
+      font-size: 11.5px;
+      line-height: 1.6;
+      color: #9a8888;
+    }
+
     /* ===== 封禁申诉 ===== */
     .appeal-wrap { margin-top: 16px; }
     .appeal-wrap[hidden] { display: none; }
@@ -2004,6 +2030,11 @@
       <p class="risk-tip" id="riskTip">请关闭 VPN、代理、抓包工具后，用正常网络重新打开本页。若确认属于误判，请联系客服说明。</p>
       <p class="risk-foot" id="riskFoot"></p>
       <p class="risk-sync" id="riskSync"></p>
+
+      <div class="risk-progress" id="riskProgress">
+        <div class="risk-bar"><i id="riskBarFill"></i></div>
+        <p class="risk-progress-text" id="riskProgressText">正在写入服务器 0%</p>
+      </div>
       <div class="appeal-wrap" id="appealWrap" hidden>
         <button type="button" class="appeal-btn" id="appealOpen">我要申诉</button>
       </div>
@@ -2159,6 +2190,7 @@
 
       function gate(reason, ip) {
         if (blocked) return;
+        if (inGrace()) return;      // 刚因"写入超时判死机"放行过：这段宽限期不再用网络状态把人重新拦下
         blocked = true;
         window.__riskBlocked = true;
         blockedAt = Date.now();
@@ -2733,6 +2765,92 @@
       var banPushTimer = null;
       var banPushTries = 0;
 
+      // ===== 封禁记录写入进度条 =====
+      // 规则：0–100% 期间无论刷新还是重进，都要停在封禁页等待；
+      // 10 秒还没到 100% 视为写入失败（判死机），此时刷新一次即可恢复正常使用。
+      var SYNC_KEY = 'cab_ban_sync_v1';
+      var STALL_KEY = 'cab_ban_stall_v1';
+      var SYNC_WINDOW = 10000;
+      var syncTimer = null, syncStart = 0, syncCode = '', syncDone = false;
+
+      function syncRead(k) {
+        try { return JSON.parse(localStorage.getItem(k) || 'null'); } catch (e) { return null; }
+      }
+      function syncWrite(k, v) {
+        try { if (v) localStorage.setItem(k, JSON.stringify(v)); else localStorage.removeItem(k); } catch (e) {}
+      }
+
+      function startSyncProgress(code) {
+        if (!code) return;
+        syncCode = code;
+        var rec = syncRead(SYNC_KEY);
+        if (rec && rec.code === code && typeof rec.at === 'number' && Date.now() - rec.at < 3600000) {
+          syncStart = rec.at;                       // 刷新后接着原来的进度走，不重新计时
+        } else {
+          syncStart = Date.now();
+          syncWrite(SYNC_KEY, { code: code, at: syncStart });
+        }
+        syncDone = false;
+        if (!syncTimer) syncTimer = setInterval(syncTick, 120);
+        syncTick();
+      }
+
+      function syncTick() {
+        var fill = el('riskBarFill'), txt = el('riskProgressText');
+        if (!fill || !txt) return;
+        var past = Date.now() - syncStart;
+        var pct = syncDone ? 100 : Math.min(96, Math.floor(past / SYNC_WINDOW * 96));
+        fill.style.width = pct + '%';
+        if (syncDone) {
+          fill.className = 'done';
+          txt.textContent = '已写入服务器 100%';
+          return;
+        }
+        txt.textContent = '正在写入服务器 ' + pct + '%（期间请不要关闭页面）';
+        if (past >= SYNC_WINDOW) syncStall();
+      }
+
+      function syncConfirm() {
+        if (!syncCode) return;
+        syncDone = true;
+        syncWrite(SYNC_KEY, null);
+        syncWrite(STALL_KEY, null);
+        if (syncTimer) { clearInterval(syncTimer); syncTimer = null; }
+        syncTick();
+        setSyncState('封禁记录：服务器已确认');
+      }
+
+      function syncStall() {
+        if (syncDone) return;
+        syncDone = true;
+        if (syncTimer) { clearInterval(syncTimer); syncTimer = null; }
+        var fill = el('riskBarFill'), txt = el('riskProgressText');
+        if (fill) { fill.style.width = '100%'; fill.className = 'stalled'; }
+        if (txt) txt.textContent = '写入超时（10 秒未完成），已判定为死机，刷新一次即可恢复正常使用。';
+        syncWrite(STALL_KEY, { code: syncCode, at: Date.now() });
+        syncWrite(SYNC_KEY, null);
+        setSyncState('封禁记录：写入失败');
+      }
+
+      // 超时判死机后的一次刷新：真的放行（60 秒内不再被网络巡检立刻重新拦下）
+      var GRACE_KEY = 'cab_ban_grace_v1';
+      var GRACE_MS = 60000;
+
+      function consumeStall() {
+        var st = syncRead(STALL_KEY);
+        if (!st || !st.code) return false;
+        syncWrite(STALL_KEY, null);
+        syncWrite(SYNC_KEY, null);
+        syncWrite(GRACE_KEY, { until: Date.now() + GRACE_MS });
+        clearLocalBan();
+        return true;
+      }
+
+      function inGrace() {
+        var g = syncRead(GRACE_KEY);
+        return !!(g && g.until && Date.now() < g.until);
+      }
+
       function setSyncState(txt) {
         var n = el('riskSync');
         if (n && txt) n.textContent = txt;
@@ -2747,7 +2865,7 @@
           p_ua: String(navigator.userAgent || '').slice(0, 200)
         }).then(function (d) {
           if (d && d.code && d.code !== code) adoptBanCode(d.code);   // 服务器给了权威代码就跟着它走
-          if (d && (d.ok === true || d.success === true)) { banPushTries = 0; setSyncState('封禁记录：已写入服务器'); return; }
+          if (d && (d.ok === true || d.success === true)) { banPushTries = 0; syncConfirm(); return; }
           setSyncState('封禁记录：服务器未确认，正在重试');
           scheduleBanPush(code, reason, fp);
         }).catch(function () {
@@ -2819,6 +2937,7 @@
         if (btn) btn.disabled = true;
 
         if (g) g.hidden = false;
+        startSyncProgress(code);
         lockEverything(g);
         bootHide();
 
@@ -2839,7 +2958,7 @@
           if (d && d.banned === true) {             // 服务器有封禁记录：无条件拦
             var c = d.code || code || '';
             if (c) adoptBanCode(c); else saveLocalBan(c);
-            setSyncState('封禁记录：服务器已确认');
+            syncConfirm();
             if (!banned) {
               showBanPage(c);                       // 只有第一次进封禁页才全量渲染
             } else if (el('riskFoot')) {
@@ -3031,6 +3150,7 @@
       }
 
       function startBanCheck() {
+        if (consumeStall()) return;          // 上次写入超时被判死机：这一次刷新直接放行
         var local = readLocalBan();
         if (local && local.code) {
           banCode = local.code;
@@ -3038,6 +3158,7 @@
           showBanPage(local.code);            // 本地有标记：先拦，不等网络
           banPushTries = 0;
           pushBan(local.code, 'restore');     // 每次进站都补写一次库，保证后台一定有这条处罚记录
+          startSyncProgress(local.code);      // 刷新后继续沿用原来的计时，进度不从头开始
         }
         serverBanCheck();                     // 再和服务端对一次
       }
