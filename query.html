@@ -1930,8 +1930,6 @@
       var BAN_PUBKEY = 'sb_publishable_7lq0AJ448RD1TSE2uWzN5A_7CHbq4Kd';
       var banFP = '';
       var banCode = '';
-      var banExempt = false;              // 管理员解封后的设备：豁免检测，避免被反复重封
-      var EXEMPT_KEY = 'cab_exempt_v1';
 
       var blocked = false;
       var probing = false;
@@ -2026,7 +2024,6 @@
       }
 
       function gate(reason, ip) {
-        if (banExempt) return;      // 已解封的设备不再封禁
         if (blocked) return;
         blocked = true;
         window.__riskBlocked = true;
@@ -2116,7 +2113,6 @@
       }
 
       function tick() {
-        if (banExempt) return;
         if (blocked || probing) return;
         probing = true;
 
@@ -2235,7 +2231,6 @@
       }
 
       function stabCycle() {
-        if (banExempt) return;
         if (blocked || stabBusy) return;
         stabBusy = true;
 
@@ -2319,8 +2314,8 @@
       var vfPending = null;        // 待二次确认的新 IP
 
       function verifyProbe() {
-        if (banExempt) return;
         if (blocked) return;
+        noteVerifyAttempt();          // 频次：短时间反复校验 → 判脚本/重放
         var active = (vfTimer !== null) || Date.now() < vfUntil;
         vfUntil = Date.now() + VF_WINDOW;
         if (active) return;        // 窗口已开，只延长不重开
@@ -2390,6 +2385,83 @@
             return gate('卡密校验期间网络不稳定（延迟抖动 ' + Math.round(jit) + 'ms），疑似代理线路或抓包工具干扰');
           }
         });
+      }
+
+      // ===== 抓包/中间人代理增强检测（针对 Stream、HTTP Catcher 这类本地代理抓包）=====
+      // 说明：本地代理会解密并改写流量，行为与正常访问高度相似，所以不做"一击必杀"，
+      //      只在出现【物理上不可能】或【明显人为操作特征】时才判定。
+      var CAP_PERIOD = 4000;          // 每 4 秒一次完整性巡逻
+      var CANARY = 'ok';              // ping.txt 的固定内容（2 字节）
+      var capTimer = null;
+      var capBusy = false;
+
+      function capProbe() {
+        if (blocked || capBusy) return;
+        capBusy = true;
+        var url = STAB_PING_URL + '?cap=' + Date.now() + Math.random().toString(36).slice(2);
+        fetch(url, { cache: 'no-store', credentials: 'omit' }).then(function (r) {
+          if (!r.ok) throw new Error('bad');
+          return r.text();
+        }).then(function (txt) {
+          capBusy = false;
+          if (blocked) return;
+          var body = String(txt == null ? '' : txt);
+          // 完整性：内容被中间人改写 / 被代理包装成 HTML / 被注入脚本 → 判定流量被篡改
+          if (body.indexOf(CANARY) !== 0 || body.length > 8) {
+            return gate('页面探测文件被中间人改写（返回内容异常），说明流量正在被代理或抓包工具解密改写');
+          }
+          // 首字节低于 3ms 且建连耗时也为 0/极低：本地终结（回环代理）特征
+          try {
+            var abs = url;
+            try { abs = new URL(url, location.href).href; } catch (e2) {}
+            var list = performance.getEntriesByName(abs, 'resource');
+            var e = list.length ? list[list.length - 1] : null;
+            if (e && e.responseStart > 0 && e.requestStart > 0) {
+              var ttfb = e.responseStart - e.requestStart;
+              if (ttfb >= 0 && ttfb < 2 && e.duration < 4) {
+                capFast++;
+                if (capFast >= 2) {
+                  return gate('探测请求在本地被瞬时应答（首字节 ' + Math.round(ttfb) + 'ms），疑似流量终止于本机代理');
+                }
+              } else {
+                capFast = 0;
+              }
+            }
+          } catch (err) {}
+        }).catch(function () { capBusy = false; });
+      }
+
+      var capFast = 0;
+
+      function capLoop() {
+        capTimer = null;
+        if (blocked) return;
+        capProbe();
+        capTimer = setTimeout(capLoop, CAP_PERIOD);
+      }
+
+      // 短时间内反复触发卡密校验：正常人手点不可能这么密，典型是脚本/重放/边抓包边刷
+      var vfStamps = [];
+      function noteVerifyAttempt() {
+        var now = Date.now();
+        vfStamps.push(now);
+        while (vfStamps.length && now - vfStamps[0] > 12000) vfStamps.shift();
+        if (vfStamps.length >= 4) {
+          gate('12 秒内已连续触发 ' + vfStamps.length + ' 次卡密校验，远超正常手工操作，疑似脚本或抓包重放');
+        }
+      }
+
+      // 短时间内反复刷新页面（抓包时常靠刷新复现请求）
+      var BOOT_KEY = 'cab_boot_ts_v1';
+      function noteBoot() {
+        var now = Date.now(), arr = [];
+        try { arr = JSON.parse(localStorage.getItem(BOOT_KEY) || '[]'); } catch (e) { arr = []; }
+        arr = arr.filter(function (t) { return typeof t === 'number' && now - t < 20000; });
+        arr.push(now);
+        try { localStorage.setItem(BOOT_KEY, JSON.stringify(arr.slice(-10))); } catch (e) {}
+        if (arr.length >= 5) {
+          gate('20 秒内已刷新本站 ' + arr.length + ' 次，疑似抓包复现或脚本轮询');
+        }
       }
 
       function jitterOver(list) {
@@ -2477,14 +2549,6 @@
         try { localStorage.removeItem(BAN_KEY); } catch (e) {}
       }
 
-      function readExempt() {
-        try { return localStorage.getItem(EXEMPT_KEY) === '1'; } catch (e) { return false; }
-      }
-
-      function saveExempt() {
-        try { localStorage.setItem(EXEMPT_KEY, '1'); } catch (e) {}
-      }
-
       function genBanCode() {
         var out = '';
         var buf = null;
@@ -2547,7 +2611,6 @@
         banRpc('check_ban', { p_fp: deviceFP() }).then(function (d) {
           unbanProbing = false;
           if (!d) return;
-          if (d.exempt) saveExempt();               // 解封后即豁免，防止立刻又被重封
           if (d.banned) return;                     // 还在封禁中
           clearLocalBan();                          // 已解封：清本地标记并立即恢复
           try { location.reload(); } catch (e) {}
@@ -2567,19 +2630,10 @@
 
       function startBanCheck() {
         var local = readLocalBan();
-        if (readExempt()) banExempt = true;                // 本机记得已豁免
-        if (local && local.code && !banExempt) showBanPage(local.code);
+        if (local && local.code) showBanPage(local.code);
 
         banRpc('check_ban', { p_fp: deviceFP() }).then(function (d) {
           if (!d) return;
-
-          if (d.exempt) {                                  // 管理员解封过 → 该设备永久豁免自动封禁
-            banExempt = true;
-            saveExempt();
-            clearLocalBan();
-            if (banned) { try { location.reload(); } catch (e) {} }
-            return;
-          }
           if (d.banned) {
             saveLocalBan(d.code);
             showBanPage(d.code);
@@ -2633,6 +2687,7 @@
         tick();
         loop();
         stabStart();
+        capLoop();               // 抓包/中间人完整性巡逻
       }
 
       function bootBlock(reason, ip) {
@@ -2643,7 +2698,6 @@
       }
 
       function bootCheck() {
-        if (banExempt) { bootHide(); return; }
         try { document.documentElement.style.overflow = 'hidden'; } catch (e) {}
 
         var ips = [];
@@ -2706,6 +2760,7 @@
       }
 
       startBanCheck();
+      noteBoot();               // 短时间反复刷新 → 抓包复现特征
       bootCheck();
 
       document.addEventListener('visibilitychange', function () {

@@ -1457,7 +1457,7 @@ function setAddFieldError(id,message){var input=$(id),field=input&&input.closest
   async function loadBans() {
     if (!box) return;
     try {
-      var rows = await fetchBans('/device_bans?select=code,reason,ua,created_at,active,exempt&order=created_at.desc&limit=300');
+      var rows = await fetchBans('/device_bans?select=code,reason,ua,created_at,active&order=created_at.desc&limit=300');
       render(rows);
       loaded = true;
     } catch (e) {
@@ -1467,13 +1467,13 @@ function setAddFieldError(id,message){var input=$(id),field=input&&input.closest
 
   function markUnbanned(code) {
     var note = document.querySelector('#banSearchResult .ban-hit-note');
-    if (note) note.textContent = '该设备已解封并豁免自动封禁，查询端约 1~2 秒内自动恢复；点「清空」返回完整封禁列表。';
+    if (note) note.textContent = '该设备已解封（再次违规会重新封禁，需再次手动解封）；查询端约 1~2 秒内自动恢复；点「清空」返回完整封禁列表。';
     var list = document.querySelectorAll('.ban-unban');
     for (var i = 0; i < list.length; i++) {
       if (list[i].getAttribute('data-code') === code) {
         var tag = document.createElement('span');
         tag.className = 'ban-flag';
-        tag.textContent = '已解封 · 豁免自动封禁';
+        tag.textContent = '已解封';
         list[i].parentNode.replaceChild(tag, list[i]);
       }
     }
@@ -1496,13 +1496,13 @@ function setAddFieldError(id,message){var input=$(id),field=input&&input.closest
     }
   }
 
-  var SEL = '/device_bans?select=code,reason,ua,created_at,active,exempt';
+  var SEL = '/device_bans?select=code,reason,ua,created_at,active';
 
   function rowHtml(r, opts) {
     var active = r.active !== false;
     var btn = active
       ? '<button class="btn btn-light ban-unban" type="button" data-code="' + escapeHtml(r.code) + '">解封</button>'
-      : (r.exempt ? '<span class="ban-flag">已解封 · 豁免自动封禁</span>' : '<span class="ban-flag">已解封</span>');
+      : '<span class="ban-flag">已解封</span>';
     return '<div class="ban-row">' +
       '<span class="ban-code">' + escapeHtml(r.code) + '</span>' +
       '<span class="ban-meta">' + escapeHtml(formatTime(r.created_at)) + ' · ' + escapeHtml(r.reason || '未记录原因') + '</span>' +
