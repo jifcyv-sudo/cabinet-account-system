@@ -2791,7 +2791,8 @@
         var n = el('riskScore');
         if (!n) return;
         var tag = r >= BLACKLIST_AT ? '黑名单（零容忍）' : (r >= WATCH_AT ? '高度警惕' : '正常');
-        n.textContent = '设备风险值 ' + r + '/100 · ' + tag;
+        var ipNow = currentIP();
+        n.textContent = '设备风险值 ' + r + '/100 · ' + tag + (ipNow ? ' ｜ IP ' + ipNow : '');
         n.hidden = false;
       }
 
@@ -3311,6 +3312,7 @@
         if (ip) {
           firstIP = ip;
           if (!keepPending) writeSig(ip, false); else pendingIP = ip;
+          paintRisk(riskRead().risk);      // 拿到出口 IP 后把 IP 也补到封禁页的风险行上
         }
         restart();
         tick();
