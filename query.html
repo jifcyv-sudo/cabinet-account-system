@@ -2109,7 +2109,7 @@
 
       function readSig() {
         try {
-          var raw = localStorage.getItem(STORE_KEY);
+          var raw = localStorage.getItem('cab_net_sig_v1');   // 用字面量，避免跨作用域取不到 STORE_KEY
           if (!raw) return null;
           var o = JSON.parse(raw);
           return (o && o.ip) ? o : null;
@@ -2190,6 +2190,7 @@
 
       function gate(reason, ip) {
         if (blocked) return;
+        if (inUnbanGrace()) return;   // 后台刚解封过：这 10 分钟内不再自动封人
         blocked = true;
         window.__riskBlocked = true;
         blockedAt = Date.now();
@@ -2616,7 +2617,7 @@
         arr = arr.filter(function (t) { return typeof t === 'number' && now - t < 30000; });
         arr.push(now);
         try { localStorage.setItem(BOOT_KEY, JSON.stringify(arr.slice(-12))); } catch (e) {}
-        if (arr.length >= 8) {
+        if (arr.length >= 16) {
           gate('30 秒内已刷新本站 ' + arr.length + ' 次，疑似抓包复现或脚本轮询');
         }
       }
@@ -2820,13 +2821,47 @@
         setSyncState('封禁记录：服务器已确认');
       }
 
+      // ===== 管理员解封后的宽限期 =====
+      // 以前刚在后台点解封，前端一刷新就被"30 秒刷新过多""IP 跳变"这类启发式规则重新封掉。
+      // 解封时给 10 分钟宽限，期间只保留封禁页/申诉逻辑，不再触发自动封禁。
+      var UNBAN_GRACE_KEY = 'cab_unban_grace_v1';
+      var UNBAN_GRACE_MS = 10 * 60 * 1000;
+
+      function grantUnbanGrace() {
+        try {
+          localStorage.setItem(UNBAN_GRACE_KEY, JSON.stringify({ until: Date.now() + UNBAN_GRACE_MS }));
+        } catch (e) {}
+      }
+
+      function inUnbanGrace() {
+        try {
+          var g = JSON.parse(localStorage.getItem(UNBAN_GRACE_KEY) || 'null');
+          return !!(g && g.until && Date.now() < g.until);
+        } catch (e) { return false; }
+      }
+
+      function resetBootCounter() {
+        try { localStorage.removeItem('cab_boot_ts_v1'); } catch (e) {}
+      }
+
+      function clearSuspectFlag() {
+        try {
+          var raw = localStorage.getItem(STORE_KEY);
+          var sig = raw ? JSON.parse(raw) : null;
+          if (sig && sig.ip) localStorage.setItem(STORE_KEY, JSON.stringify({ ip: sig.ip, t: Date.now(), s: 0 }));
+        } catch (e) {}
+      }
+
       function setSyncState(txt) {
         var n = el('riskSync');
         if (n && txt) n.textContent = txt;
       }
 
+      var banPushAttempted = false;
+
       function pushBan(code, reason, fp) {
         if (!code) return;
+        banPushAttempted = true;
         banRpc('ban_device', {
           p_fp: fp || deviceFP(),
           p_code: code,
@@ -2937,11 +2972,16 @@
             if (done) done('banned');
             return;
           }
-          if (d && d.banned === false) {           // 服务器按指纹判定：这台设备当前没在封禁中
+          if (d && d.known === true && d.banned === false) {   // 服务器认识这台设备，且当前没在封禁 = 真解封
             // 关键：记录还在写入（进度未到 100%）时，服务器当然"查不到"，
             // 这时绝不能当成"已解封"去清标记+刷新，否则就是录入到一半自己解开
-            if (syncCode && !syncDone) { if (done) done('syncing'); return; }
+            // 只有"本轮确实发起过写入"时，才把服务器的"查不到"当成还在写入；
+            // 否则（本地还留着旧标记、服务器已解封）就该立刻放行
+            if (banPushAttempted && syncCode && !syncDone) { if (done) done('syncing'); return; }
             if (!code && !banned) { if (done) done('clean'); return; }   // 本来就没被封，绝不能刷新
+            grantUnbanGrace();      // 人工解封：10 分钟内不再被启发式规则重新封
+            resetBootCounter();     // 清掉"30 秒内刷新 N 次"的计数
+            clearSuspectFlag();     // 清掉上次被拦留下的可疑网络标记
             clearLocalBan();
             if (done) done('cleared');
             try { location.reload(); } catch (e) {}
@@ -2961,7 +3001,7 @@
 
       function probeUnban() {
         if (unbanProbing || !banned) return;
-        if (syncCode && !syncDone) return;      // 正在写入服务器，先不查解封
+        if (banPushAttempted && syncCode && !syncDone) return;   // 正在写入服务器，先不查解封
         unbanProbing = true;
         serverBanCheck(function () { unbanProbing = false; });
       }
@@ -3129,9 +3169,10 @@
           banCode = local.code;
           appealCode = local.code;
           showBanPage(local.code);            // 本地有标记：先拦，不等网络
-          banPushTries = 0;
-          pushBan(local.code, 'restore');     // 每次进站都补写一次库，保证后台一定有这条处罚记录
           startSyncProgress(local.code);      // 刷新后继续沿用原来的计时，进度不从头开始
+          // 注意：这里不能直接补写库。管理员刚解封时库里是 active=false，
+          // 盲目 upsert 会把它重新改成 active=true，等于自己又把自己封回去。
+          // 补写只在 serverBanCheck 判定"服务器压根没有这条记录"时才做。
         }
         serverBanCheck();                     // 再和服务端对一次
       }
