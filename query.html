@@ -845,7 +845,8 @@
     .risk-head {
       display: flex;
       align-items: center;
-      justify-content: space-between;
+      justify-content: flex-start;   /* 红点紧挨文字，不再两端拉开 */
+      gap: 6px;
       margin: -6px 0 14px;
     }
     .risk-head-label {
@@ -855,6 +856,7 @@
       font-weight: 600;
     }
     .risk-lamp {
+      flex: 0 0 auto;
       width: 9px;
       height: 9px;
       border-radius: 50%;
