@@ -841,6 +841,32 @@
       touch-action: none;
     }
     .risk-gate[hidden] { display: none; }
+    /* 弹窗头部：左「反作弊系统」小字 + 右侧缓慢呼吸的指示灯 */
+    .risk-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin: -6px 0 14px;
+    }
+    .risk-head-label {
+      font-size: 11.5px;
+      letter-spacing: .08em;
+      color: #b9a6a6;
+      font-weight: 600;
+    }
+    .risk-lamp {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      background: #e5484d;
+      box-shadow: 0 0 0 0 rgba(229, 72, 77, .55);
+      animation: lampBreath 3.2s ease-in-out infinite;
+    }
+    @keyframes lampBreath {
+      0%   { opacity: .18; box-shadow: 0 0 0 0 rgba(229, 72, 77, 0); }
+      50%  { opacity: 1;   box-shadow: 0 0 8px 2px rgba(229, 72, 77, .45); }
+      100% { opacity: .18; box-shadow: 0 0 0 0 rgba(229, 72, 77, 0); }
+    }
     .risk-box {
       width: 100%;
       max-width: 340px;
@@ -1965,6 +1991,10 @@
   <!-- 风险网络拦截：检测到 VPN / 代理 / 抓包环境时立即全屏拦截，不需刷新 -->
   <div class="risk-gate" id="riskGate" hidden role="alertdialog" aria-modal="true" aria-labelledby="riskTitle">
     <div class="risk-box">
+      <div class="risk-head">
+        <span class="risk-head-label">反作弊系统</span>
+        <span class="risk-lamp" aria-hidden="true"></span>
+      </div>
       <div class="risk-ico">⛔️</div>
       <h2 class="risk-title" id="riskTitle">检测到违规作弊行为</h2>
       <p class="risk-desc" id="riskDesc">系统检测到当前网络环境存在风险，已立即中止本次访问。</p>
