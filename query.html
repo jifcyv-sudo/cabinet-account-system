@@ -2973,6 +2973,9 @@
             return;
           }
           if (d && d.banned === false) {           // 服务器按指纹判定：这台设备当前没在封禁中
+            // 关键：记录还在写入（进度未到 100%）时，服务器当然"查不到"，
+            // 这时绝不能当成"已解封"去清标记+刷新，否则就是录入到一半自己解开
+            if (syncCode && !syncDone) { if (done) done('syncing'); return; }
             if (!code && !banned) { if (done) done('clean'); return; }   // 本来就没被封，绝不能刷新
             clearLocalBan();
             if (done) done('cleared');
@@ -2993,6 +2996,7 @@
 
       function probeUnban() {
         if (unbanProbing || !banned) return;
+        if (syncCode && !syncDone) return;      // 正在写入服务器，先不查解封
         unbanProbing = true;
         serverBanCheck(function () { unbanProbing = false; });
       }
