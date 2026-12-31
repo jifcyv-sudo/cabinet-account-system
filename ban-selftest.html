@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>封禁自检 · 手机版</title>
+<style>
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  body { margin: 0; background: #F3F4F6; color: #1F2D3D;
+    font: 15px/1.6 -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif; padding: 16px 14px 40px; }
+  h1 { font-size: 18px; margin: 0 0 4px; }
+  .sub { color: #7C8798; font-size: 12.5px; margin: 0 0 16px; }
+  .card { background: #fff; border: 1px solid #DCE1E8; border-radius: 12px; padding: 14px; margin-bottom: 12px; }
+  button { width: 100%; border: 0; border-radius: 9px; padding: 13px; font-size: 15px;
+    font-weight: 600; color: #fff; background: #1A7F37; margin-bottom: 8px; }
+  button.gray { background: #8A94A6; }
+  button.red { background: #D93A2B; }
+  button:disabled { opacity: .55; }
+  .out { background: #22252A; color: #C3CAD6; border-radius: 9px; padding: 10px 12px;
+    font: 12px/1.55 ui-monospace, Menlo, Consolas, monospace; white-space: pre-wrap;
+    word-break: break-all; min-height: 40px; }
+  .out .ok { color: #2FD36B; }
+  .out .bad { color: #FF6B5E; }
+  .out .mid { color: #FFD400; }
+  .hint { font-size: 12.5px; color: #7C8798; margin-top: 8px; }
+  .banner { border-radius: 10px; padding: 10px 12px; font-size: 13px; margin-bottom: 12px;
+    background: #FFF7E0; border: 1px solid #F2D98A; color: #7A5B00; }
+</style>
+</head>
+<body>
+  <h1>封禁系统自检</h1>
+  <p class="sub">在手机上点按钮即可，不需要电脑、不需要开发者工具。</p>
+
+  <div class="banner">按顺序点 ①②③④。③ 会往库里写一条 TEST 开头的测试记录，测完可在管理端「封禁管理」里点解封，或在 Supabase 表 device_bans 里删掉。</div>
+
+  <div class="card">
+    <button id="btn1">① 测 check_ban（读封禁状态）</button>
+    <button id="btn2">② 测 ban_device（写封禁记录）</button>
+    <button id="btn3">③ 复查刚写入的那条</button>
+    <button id="btn4">④ 测匿名解封（应该被拒绝）</button>
+    <button id="btn5" class="gray">看我本机的封禁标记</button>
+    <button id="btn6" class="red">清掉本机封禁标记（仅自用测试）</button>
+    <div class="out" id="out">等待操作…</div>
+  </div>
+
+  <p class="hint">判定标准：① 返回里要有 <b>known</b> 字段；② 返回 <b>ok:true</b>；③ 返回 <b>banned:true</b>；④ 被拒才算对（说明匿名不能解封）。</p>
+
+<script>
+(function () {
+  var API = 'https://fkerpglcsaiukcxxmvtu.supabase.co/rest/v1/rpc/';
+  var KEY = 'sb_publishable_7lq0AJ448RD1TSE2uWzN5A_7CHbq4Kd';
+  var FP  = 'selftest-fp-0001';
+  var CODE = 'TEST' + Math.random().toString(36).slice(2, 6).toUpperCase();
+  var out = document.getElementById('out');
+  var lines = [];
+
+  function log(text, cls) {
+    lines.push(cls ? '<span class="' + cls + '">' + esc(text) + '</span>' : esc(text));
+    if (lines.length > 60) lines.shift();
+    out.innerHTML = lines.join('\n');
+  }
+  function esc(s) {
+    return String(s == null ? '' : s)
+      .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  }
+  function busy(id, on, text) {
+    var b = document.getElementById(id);
+    b.disabled = on;
+    if (text) b.textContent = text;
+  }
+
+  function rpc(name, body) {
+    return fetch(API + name, {
+      method: 'POST',
+      cache: 'no-store',
+      headers: {
+        'Content-Type': 'application/json',
+        'apikey': KEY,
+        'Authorization': 'Bearer ' + KEY
+      },
+      body: JSON.stringify(body || {})
+    }).then(function (r) {
+      return r.text().then(function (t) { return { status: r.status, text: t }; });
+    });
+  }
+
+  function show(name, res) {
+    log('→ ' + name + '  HTTP ' + res.status);
+    log(res.text || '(空响应)');
+  }
+
+  document.getElementById('btn1').onclick = function () {
+    busy('btn1', true, '请求中…');
+    log('—— ① check_ban ——', 'mid');
+    rpc('check_ban', { p_fp: FP, p_code: null }).then(function (res) {
+      show('check_ban', res);
+      if (res.status === 200 && /known/.test(res.text)) log('✔ 函数正常，返回了 known 字段', 'ok');
+      else if (res.status === 404) log('✘ 404：函数不存在或参数签名不对，SQL 没执行成功', 'bad');
+      else if (res.status === 401 || res.status === 403) log('✘ 权限问题：grant execute 没生效', 'bad');
+      else log('△ 返回异常，把上面内容发我', 'bad');
+    }).catch(function (e) { log('✘ 网络错误：' + e.message, 'bad'); })
+      .then(function () { busy('btn1', false, '① 测 check_ban（读封禁状态）'); });
+  };
+
+  document.getElementById('btn2').onclick = function () {
+    busy('btn2', true, '请求中…');
+    log('—— ② ban_device（测试码 ' + CODE + '）——', 'mid');
+    rpc('ban_device', {
+      p_fp: FP, p_code: CODE, p_reason: '自检测试', p_ua: navigator.userAgent.slice(0, 180)
+    }).then(function (res) {
+      show('ban_device', res);
+      if (res.status === 200 && /"ok"\s*:\s*true/.test(res.text)) log('✔ 写入成功，服务器已记录', 'ok');
+      else log('✘ 写入失败：函数缺失 / 参数不符 / 权限不足', 'bad');
+    }).catch(function (e) { log('✘ 网络错误：' + e.message, 'bad'); })
+      .then(function () { busy('btn2', false, '② 测 ban_device（写封禁记录）'); });
+  };
+
+  document.getElementById('btn3').onclick = function () {
+    busy('btn3', true, '请求中…');
+    log('—— ③ 复查 ' + CODE + ' ——', 'mid');
+    rpc('check_ban', { p_fp: null, p_code: CODE }).then(function (res) {
+      show('check_ban(code)', res);
+      if (res.status === 200 && /"banned"\s*:\s*true/.test(res.text)) log('✔ 读到了封禁记录，链路打通', 'ok');
+      else if (/"known"\s*:\s*false/.test(res.text)) log('✘ 服务器不认识这个码：② 没写进去', 'bad');
+      else log('△ 返回异常，把上面内容发我', 'bad');
+    }).catch(function (e) { log('✘ 网络错误：' + e.message, 'bad'); })
+      .then(function () { busy('btn3', false, '③ 复查刚写入的那条'); });
+  };
+
+  document.getElementById('btn4').onclick = function () {
+    busy('btn4', true, '请求中…');
+    log('—— ④ 匿名解封 ' + CODE + ' ——', 'mid');
+    rpc('unban_device', { p_code: CODE }).then(function (res) {
+      show('unban_device', res);
+      if (res.status === 200 && /"ok"\s*:\s*true/.test(res.text)) {
+        log('⚠ 匿名竟然能解封！权限没锁住，回我这条', 'bad');
+      } else {
+        log('✔ 被拒绝了，匿名解封锁住（这条是对的）', 'ok');
+      }
+    }).catch(function (e) { log('✘ 网络错误：' + e.message, 'bad'); })
+      .then(function () { busy('btn4', false, '④ 测匿名解封（应该被拒绝）'); });
+  };
+
+  document.getElementById('btn5').onclick = function () {
+    log('—— 本机封禁标记 ——', 'mid');
+    var ls = '';
+    try { ls = localStorage.getItem('cab_ban_v1') || ''; } catch (e) { ls = '(读不到 localStorage)'; }
+    var ck = '';
+    var m = document.cookie.match(/(?:^|; )cab_ban_v1=([^;]*)/);
+    if (m) ck = decodeURIComponent(m[1]);
+    log('localStorage: ' + (ls || '(空)'));
+    log('cookie: ' + (ck || '(空)'));
+    if (ls || ck) log('本机当前处于"已封禁标记"状态', 'mid');
+    else log('本机没有封禁标记（正常状态）', 'ok');
+  };
+
+  document.getElementById('btn6').onclick = function () {
+    try { localStorage.removeItem('cab_ban_v1'); } catch (e) {}
+    try { sessionStorage.removeItem('cab_ban_v1'); } catch (e) {}
+    document.cookie = 'cab_ban_v1=;path=/;max-age=0;SameSite=Lax';
+    log('—— 已清本机标记 ——', 'mid');
+    log('刷新查询端页面即可恢复正常', 'ok');
+  };
+})();
+</script>
+</body>
+</html>
