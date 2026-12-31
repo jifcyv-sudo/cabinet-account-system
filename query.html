@@ -1723,6 +1723,8 @@
           verifyState = result.code === 'verify_valid' ? 'valid' : 'invalid';
           setVerifyHint(result.type, result.text);
           updateQueryButton();
+          // 只有"出错"（卡密无效/已被使用等）才计入异常次数，正常输错 10 次以内不受影响
+          if (result.type === 'error' && typeof window.__riskVerifyFail === 'function') window.__riskVerifyFail();
         }).catch(function (err) {
           if (seq !== autoVerifySeq || keyInput.value.trim() !== key) return;
           console.error('卡密自动校验失败', err);
@@ -2402,7 +2404,6 @@
 
       function verifyProbe() {
         if (blocked) return;
-        noteVerifyAttempt();          // 频次：短时间反复校验 → 判脚本/重放
         var active = (vfTimer !== null) || Date.now() < vfUntil;
         vfUntil = Date.now() + VF_WINDOW;
         if (active) return;        // 窗口已开，只延长不重开
@@ -2527,27 +2528,30 @@
         capTimer = setTimeout(capLoop, CAP_PERIOD);
       }
 
-      // 短时间内反复触发卡密校验：正常人手点不可能这么密，典型是脚本/重放/边抓包边刷
-      var vfStamps = [];
-      function noteVerifyAttempt() {
+      // 卡密校验"出错"次数：允许正常输错，出错累计到 10 次以上才判定异常（脚本暴力试卡 / 重放）
+      var VF_FAIL_WINDOW = 120000;   // 2 分钟窗口
+      var VF_FAIL_LIMIT = 10;        // 出错 10 次以上才拦
+      var vfFailStamps = [];
+      window.__riskVerifyFail = function () {
+        if (blocked) return;
         var now = Date.now();
-        vfStamps.push(now);
-        while (vfStamps.length && now - vfStamps[0] > 12000) vfStamps.shift();
-        if (vfStamps.length >= 4) {
-          gate('12 秒内已连续触发 ' + vfStamps.length + ' 次卡密校验，远超正常手工操作，疑似脚本或抓包重放');
+        vfFailStamps.push(now);
+        while (vfFailStamps.length && now - vfFailStamps[0] > VF_FAIL_WINDOW) vfFailStamps.shift();
+        if (vfFailStamps.length > VF_FAIL_LIMIT) {
+          gate('2 分钟内卡密校验连续出错 ' + vfFailStamps.length + ' 次，远超正常手工输入，疑似脚本暴力试卡或抓包重放');
         }
-      }
+      };
 
       // 短时间内反复刷新页面（抓包时常靠刷新复现请求）
       var BOOT_KEY = 'cab_boot_ts_v1';
       function noteBoot() {
         var now = Date.now(), arr = [];
         try { arr = JSON.parse(localStorage.getItem(BOOT_KEY) || '[]'); } catch (e) { arr = []; }
-        arr = arr.filter(function (t) { return typeof t === 'number' && now - t < 20000; });
+        arr = arr.filter(function (t) { return typeof t === 'number' && now - t < 30000; });
         arr.push(now);
-        try { localStorage.setItem(BOOT_KEY, JSON.stringify(arr.slice(-10))); } catch (e) {}
-        if (arr.length >= 5) {
-          gate('20 秒内已刷新本站 ' + arr.length + ' 次，疑似抓包复现或脚本轮询');
+        try { localStorage.setItem(BOOT_KEY, JSON.stringify(arr.slice(-12))); } catch (e) {}
+        if (arr.length >= 8) {
+          gate('30 秒内已刷新本站 ' + arr.length + ' 次，疑似抓包复现或脚本轮询');
         }
       }
 
