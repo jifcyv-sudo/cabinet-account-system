@@ -2136,6 +2136,44 @@
       }
 
       var lockedOnce = false;   // 加锁只做一次：每 1.5 秒重跑会把申诉框的键盘顶下去
+      var lockHandlers = [];    // 记住加过的拦截事件，原地解锁时要能全部撤掉
+
+      // 原地解锁：不刷新页面也能恢复使用（用于"刚解封又被封"来回循环时兜底）
+      function softRelease() {
+        blocked = false; banned = false; lockedOnce = false;
+        window.__riskBlocked = false;
+        var g = el('riskGate');
+        if (g) g.hidden = true;
+        for (var i = 0; i < lockHandlers.length; i++) {
+          try { document.removeEventListener(lockHandlers[i][0], lockHandlers[i][1], lockHandlers[i][2]); } catch (e) {}
+        }
+        lockHandlers = [];
+        try {
+          document.documentElement.style.overflow = '';
+          document.body.style.overflow = '';
+          document.body.style.position = '';
+          document.body.style.top = '';
+          document.body.style.left = '';
+          document.body.style.right = '';
+          document.body.style.bottom = '';
+          document.body.style.width = '';
+        } catch (e) {}
+        var nodes = document.querySelectorAll('[aria-disabled="true"], [tabindex="-1"]');
+        for (var j = 0; j < nodes.length; j++) {
+          var n = nodes[j];
+          if (g && g.contains(n)) continue;
+          try {
+            if ('disabled' in n) n.disabled = false;
+            n.style.pointerEvents = '';
+            n.removeAttribute('aria-disabled');
+            n.setAttribute('tabindex', '0');
+          } catch (e) {}
+        }
+        var k = el('secretKey');
+        if (k) { k.disabled = false; k.style.pointerEvents = ''; }
+        var b = el('queryBtn');
+        if (b) { b.disabled = false; b.style.pointerEvents = ''; }
+      }
 
       function lockEverything(g) {
         if (lockedOnce) return;
@@ -2166,23 +2204,29 @@
           e.preventDefault();
           e.stopPropagation();
         };
+        lockHandlers = [];
         ['pointerdown', 'touchstart', 'mousedown', 'pointerup', 'touchend', 'mouseup',
          'click', 'dblclick', 'contextmenu', 'wheel', 'touchmove', 'gesturestart',
          'selectstart', 'dragstart'].forEach(function (t) {
           document.addEventListener(t, kill, { capture: true, passive: false });
+          lockHandlers.push([t, kill, { capture: true }]);
         });
         ['keydown', 'keypress', 'keyup'].forEach(function (t) {
-          document.addEventListener(t, function (e) {
+          var h = function (e) {
             var sheet = el('appealSheet');
             if (sheet && !sheet.hidden && sheet.contains(e.target)) return;   // 申诉框允许正常输入与退格
             e.preventDefault();
             e.stopPropagation();
-          }, { capture: true });
+          };
+          document.addEventListener(t, h, { capture: true });
+          lockHandlers.push([t, h, { capture: true }]);
         });
-        document.addEventListener('focusin', function (e) {
+        var fh = function (e) {
           if (g && g.contains(e.target)) return;
           try { e.target.blur(); } catch (x) {}
-        }, true);
+        };
+        document.addEventListener('focusin', fh, true);
+        lockHandlers.push(['focusin', fh, true]);
 
         try { window.scrollTo(0, 0); } catch (e) {}
 
@@ -2197,6 +2241,7 @@
         if (blocked) return;
         if (inUnbanGrace()) return;   // 后台刚解封过：这 10 分钟内不再自动封人
         blocked = true;
+        banned = true;                // 网络风控路径同样属于"已封禁"，否则下面的解封轮询会被 banned=false 直接挡掉
         window.__riskBlocked = true;
         blockedAt = Date.now();
         markSuspect(ip || firstIP);   // 本次被拦的网络不当作下次的可信基线
@@ -2764,6 +2809,7 @@
       function clearLocalBan() {
         try { localStorage.removeItem(BAN_KEY); } catch (e) {}
         try { sessionStorage.removeItem(BAN_KEY); } catch (e) {}
+        try { localStorage.removeItem('cab_ban_ok_v1'); } catch (e) {}
         banCookieClear();
       }
 
@@ -2897,9 +2943,12 @@
           + '（请勿关闭页面，等待写入完成）';
       }
 
+      var BAN_OK_KEY = 'cab_ban_ok_v1';   // 服务器确认写过的凭据：之后查不到 = 后台删了记录，据此自动放行
+
       function syncConfirm() {
         if (!syncCode) return;
         syncDone = true;
+        syncWrite(BAN_OK_KEY, { code: syncCode, at: Date.now() });
         syncWrite(SYNC_KEY, null);
         if (syncTimer) { clearInterval(syncTimer); syncTimer = null; }
         syncTick();
@@ -2944,7 +2993,8 @@
 
       var banPushAttempted = false;
 
-      var banNoIp = false;   // 旧库（ban_device 只有 4 个参数）兼容开关
+      var banNoIp = false;        // 旧库（ban_device 只有 4 个参数）兼容开关
+      var banPushInFlight = false;  // 这一秒是否真的有写入请求在飞（写入结束立刻放开解封轮询）
 
       function pushBan(code, reason, fp) {
         if (!code) return;
@@ -2956,13 +3006,16 @@
           p_ua: String(navigator.userAgent || '').slice(0, 200)
         };
         if (!banNoIp) body.p_ip = currentIP();
+        banPushInFlight = true;
         banRpc('ban_device', body).then(function (d) {
+          banPushInFlight = false;
           applyRisk(d);   // 服务器会把"第几次被封 + 同 IP 违规次数"折成风险值回传
           if (d && d.code && d.code !== code) adoptBanCode(d.code);   // 服务器给了权威代码就跟着它走
           if (d && (d.ok === true || d.success === true)) { banPushTries = 0; syncConfirm(); return; }
           setSyncState('封禁记录：服务器未确认，正在重试');
           scheduleBanPush(code, reason, fp);
         }).catch(function () {
+          banPushInFlight = false;
           // 数据库里还是 4 参数的旧函数（还没跑新 SQL）时，去掉 p_ip 再试一次，不能让封禁写不进去
           if (!banNoIp) {
             banNoIp = true;
@@ -3075,17 +3128,21 @@
             // 这时绝不能当成"已解封"去清标记+刷新，否则就是录入到一半自己解开
             // 只有"本轮确实发起过写入"时，才把服务器的"查不到"当成还在写入；
             // 否则（本地还留着旧标记、服务器已解封）就该立刻放行
-            if (banPushAttempted && syncCode && !syncDone) { if (done) done('syncing'); return; }
+            if (banPushInFlight && !syncDone) { if (done) done('syncing'); return; }
             if (!code && !banned) { if (done) done('clean'); return; }   // 本来就没被封，绝不能刷新
-            grantUnbanGrace();      // 人工解封：10 分钟内不再被启发式规则重新封
-            resetBootCounter();     // 清掉"30 秒内刷新 N 次"的计数
-            clearSuspectFlag();     // 清掉上次被拦留下的可疑网络标记
-            clearLocalBan();
             if (done) done('cleared');
-            try { location.reload(); } catch (e) {}
+            autoRelease();          // 自动恢复到可用状态，不需要用户手动刷新
             return;
           }
-          // 服务器不认识这个代码（当初没写进库 / 记录被删）：保持拦截，同时补报
+          // 服务器查不到这条记录
+          //   ① 之前从没写成功 → 保持拦截并补写；
+          //   ② 之前服务器已确认写过（有凭据）→ 说明记录是后台删掉的，等同解封，自动放行
+          var ok = syncRead(BAN_OK_KEY);
+          if (code && ok && ok.code === code) {
+            if (done) done('cleared');
+            autoRelease();
+            return;
+          }
           if (code) {
             pushBan(code, 'sync');
             if (!banned) showBanPage(code);
@@ -3097,9 +3154,27 @@
         });
       }
 
+      var RELEASE_KEY = 'cab_unban_reload_v1';
+
+      // 解封后自动恢复：先给宽限期、清标记，再刷新；若反复"解封→又封"刷不出来，就原地解锁，绝不把用户晾在锁死的页面上
+      function autoRelease() {
+        grantUnbanGrace();      // 人工解封：10 分钟内不再被启发式规则重新封
+        resetBootCounter();     // 清掉"30 秒内刷新 N 次"的计数
+        clearSuspectFlag();     // 清掉上次被拦留下的可疑网络标记
+        clearLocalBan();
+        var rec = syncRead(RELEASE_KEY);
+        if (!rec || typeof rec.at !== 'number' || Date.now() - rec.at > 20000) rec = { n: 0, at: Date.now() };
+        rec.n++;
+        syncWrite(RELEASE_KEY, rec);
+        if (rec.n <= 2) { try { location.reload(); } catch (e) {} return; }
+        syncWrite(RELEASE_KEY, null);
+        softRelease();          // 兜底：原地解锁，页面直接可用
+      }
+
       function probeUnban() {
-        if (unbanProbing || !banned) return;
-        if (banPushAttempted && syncCode && !syncDone) return;   // 正在写入服务器，先不查解封
+        if (unbanProbing) return;
+        if (!banned && !blocked) return;                         // 没被拦就不用查
+        if (banPushInFlight && !syncDone) return;                // 只有"这一刻确实正在写"才暂停，写完立刻恢复轮询
         unbanProbing = true;
         serverBanCheck(function () { unbanProbing = false; });
       }
