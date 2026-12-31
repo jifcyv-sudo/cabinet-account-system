@@ -2190,7 +2190,6 @@
 
       function gate(reason, ip) {
         if (blocked) return;
-        if (inGrace()) return;      // 刚因"写入超时判死机"放行过：这段宽限期不再用网络状态把人重新拦下
         blocked = true;
         window.__riskBlocked = true;
         blockedAt = Date.now();
@@ -2767,11 +2766,8 @@
       var banPushTries = 0;
 
       // ===== 封禁记录写入进度条 =====
-      // 规则：0–100% 期间无论刷新还是重进，都要停在封禁页等待；
-      // 60 秒还没到 100% 视为写入失败（判死机），此时刷新一次即可恢复正常使用。
+      // 规则：进度未到 100% 就一直等，无论刷新还是重进都继续等；不做超时放行。
       var SYNC_KEY = 'cab_ban_sync_v1';
-      var STALL_KEY = 'cab_ban_stall_v1';
-      var SYNC_WINDOW = 60000;
       var syncTimer = null, syncStart = 0, syncCode = '', syncDone = false;
 
       function syncRead(k) {
@@ -2802,57 +2798,24 @@
       function syncTick() {
         var fill = el('riskBarFill'), txt = el('riskProgressText');
         if (!fill || !txt) return;
-        var past = Date.now() - syncStart;
-        var pct = syncDone ? 100 : Math.min(96, Math.floor(past / SYNC_WINDOW * 96));
+        var past = Math.max(0, Date.now() - syncStart);
+        var pct = syncDone ? 100 : Math.min(99, Math.floor(100 * (1 - Math.exp(-past / 8000))));
         fill.style.width = pct + '%';
         if (syncDone) {
           fill.className = 'done';
           txt.textContent = '已写入服务器 100%';
           return;
         }
-        txt.textContent = '正在写入服务器 ' + pct + '%（期间请不要关闭页面）';
-        if (past >= SYNC_WINDOW) syncStall();
+        txt.textContent = '正在写入服务器 ' + pct + '%（请勿关闭页面，等待写入完成）';
       }
 
       function syncConfirm() {
         if (!syncCode) return;
         syncDone = true;
         syncWrite(SYNC_KEY, null);
-        syncWrite(STALL_KEY, null);
         if (syncTimer) { clearInterval(syncTimer); syncTimer = null; }
         syncTick();
         setSyncState('封禁记录：服务器已确认');
-      }
-
-      function syncStall() {
-        if (syncDone) return;
-        syncDone = true;
-        if (syncTimer) { clearInterval(syncTimer); syncTimer = null; }
-        var fill = el('riskBarFill'), txt = el('riskProgressText');
-        if (fill) { fill.style.width = '100%'; fill.className = 'stalled'; }
-        if (txt) txt.textContent = '写入超时（60 秒未完成），已判定为死机，刷新一次即可恢复正常使用。';
-        syncWrite(STALL_KEY, { code: syncCode, at: Date.now() });
-        syncWrite(SYNC_KEY, null);
-        setSyncState('封禁记录：写入失败');
-      }
-
-      // 超时判死机后的一次刷新：真的放行（60 秒内不再被网络巡检立刻重新拦下）
-      var GRACE_KEY = 'cab_ban_grace_v1';
-      var GRACE_MS = 60000;
-
-      function consumeStall() {
-        var st = syncRead(STALL_KEY);
-        if (!st || !st.code) return false;
-        syncWrite(STALL_KEY, null);
-        syncWrite(SYNC_KEY, null);
-        syncWrite(GRACE_KEY, { until: Date.now() + GRACE_MS });
-        clearLocalBan();
-        return true;
-      }
-
-      function inGrace() {
-        var g = syncRead(GRACE_KEY);
-        return !!(g && g.until && Date.now() < g.until);
       }
 
       function setSyncState(txt) {
@@ -3159,7 +3122,6 @@
       }
 
       function startBanCheck() {
-        if (consumeStall()) return;          // 上次写入超时被判死机：这一次刷新直接放行
         var local = readLocalBan();
         if (local && local.code) {
           banCode = local.code;
