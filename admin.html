@@ -313,6 +313,7 @@
 .ap-tools { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 10px; }
 .ap-tip { font-size: 12px; line-height: 1.7; color: var(--txt-dim); background: #f5f8fd; border: 1px solid #e3ebf6; border-radius: 8px; padding: 10px 12px; margin-bottom: 10px; }
 .ap-list { display: flex; flex-direction: column; }
+.ap-list[hidden] { display: none !important; }
 .ap-row { padding: 11px 0; border-bottom: 1px dashed #d9e2ec; display: flex; flex-direction: column; gap: 6px; }
 .ap-row:last-child { border-bottom: none; }
 .ap-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
@@ -429,6 +430,7 @@
           <span class="maint-state" id="botState">机器人审核已关闭</span>
         </label>
         <button class="btn btn-light" type="button" id="apRefreshBtn">刷新申诉</button>
+        <button class="btn btn-light" type="button" id="apCollapseBtn">收起</button>
       </div>
       <div class="ap-tip">机器人每 3 秒扫描一次新申诉：含辱骂、无理取闹、威胁的自动驳回；说明误封或诚恳道歉、且没有脏话的自动解封。判断不出来的留在「待处理」等你手动处理。</div>
       <div class="ap-list" id="apList"><div class="empty">暂无申诉。</div></div>
@@ -1750,6 +1752,14 @@ function setAddFieldError(id,message){var input=$(id),field=input&&input.closest
       var no = ev.target.closest ? ev.target.closest('.ap-no') : null;
       if (ok) return approveAppeal(ok.getAttribute('data-id'), ok.getAttribute('data-code'));
       if (no) return rejectAppeal(no.getAttribute('data-id'));
+    });
+    var apCollapse = document.getElementById('apCollapseBtn');
+    if (apCollapse) apCollapse.addEventListener('click', function () {
+      var list = document.getElementById('apList');
+      if (!list) return;
+      var collapsed = !list.hidden;
+      list.hidden = collapsed;
+      apCollapse.textContent = collapsed ? '展开' : '收起';
     });
     var apRefresh = document.getElementById('apRefreshBtn');
     if (apRefresh) apRefresh.addEventListener('click', function () { loadAppeals(); toast('申诉列表已刷新'); });
