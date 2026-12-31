@@ -887,6 +887,7 @@
       cursor: pointer;
     }
     .appeal-btn:active { transform: translateY(1px); }
+    .appeal-btn:disabled { background: #c7d0de; box-shadow: none; cursor: default; transform: none; }
     .appeal-sheet {
       position: fixed;
       inset: 0;
@@ -1976,8 +1977,8 @@
     <div class="appeal-sheet" id="appealSheet" hidden>
       <div class="appeal-card">
         <h3>提交申诉</h3>
-        <p class="appeal-sub">请如实说明：若属误判，请描述当时的网络与操作；若确有过错，请诚恳说明并保证不再犯。系统会自动审核。</p>
-        <textarea id="appealText" maxlength="500" placeholder="例如：我一直用家里的宽带，没有开任何代理、VPN 或抓包工具，只是正常输入卡密，属于误封，希望复核。"></textarea>
+        <p class="appeal-sub">请勿发送包含骂人等词汇。写清当时的情况即可，系统会立即处理。</p>
+        <textarea id="appealText" maxlength="500" placeholder="请输入内容"></textarea>
         <div class="appeal-count"><span id="appealCount">0</span>/500</div>
         <div class="appeal-actions">
           <button type="button" class="appeal-cancel" id="appealCancel">取消</button>
@@ -2098,6 +2099,8 @@
         });
         ['keydown', 'keypress', 'keyup'].forEach(function (t) {
           document.addEventListener(t, function (e) {
+            var sheet = el('appealSheet');
+            if (sheet && !sheet.hidden && sheet.contains(e.target)) return;   // 申诉框允许正常输入与退格
             e.preventDefault();
             e.stopPropagation();
           }, { capture: true });
@@ -2713,6 +2716,7 @@
 
       function appealOpenSheet() {
         if (el('appealSheet')) el('appealSheet').hidden = false;
+        if (el('appealText')) el('appealText').disabled = false;
         var t = el('appealText');
         if (t) { t.focus(); }
         if (el('appealMsg')) { el('appealMsg').textContent = ''; el('appealMsg').className = 'appeal-msg'; }
@@ -2722,41 +2726,103 @@
         if (el('appealSheet')) el('appealSheet').hidden = true;
       }
 
+      var PROFANE = ['傻逼','煞笔','沙比','智障','脑残','废物','垃圾','恶心','滚蛋','妈的','他妈的','操你','狗东西','畜生','骗子','破系统','狗管理','去死','妈的个','mdzz'];
+
+      function hasProfane(text) {
+        var t = String(text || '');
+        for (var i = 0; i < PROFANE.length; i++) if (t.indexOf(PROFANE[i]) >= 0) return true;
+        return false;
+      }
+
+      var appealWatch = null;
+      var appealBusy = false;
+
+      function setAppealBtn(state) {
+        var btn = el('appealSubmit');
+        if (!btn) return;
+        if (state === 'busy') { btn.disabled = true; btn.textContent = '审核中…'; }
+        else { btn.disabled = false; btn.textContent = '提交申诉'; }
+      }
+
+      function appealTip(cls, text) {
+        var msg = el('appealMsg');
+        if (!msg) return;
+        msg.className = 'appeal-msg' + (cls ? ' ' + cls : '');
+        msg.textContent = text;
+      }
+
+      // 等待审核结果：每 2 秒查一次，驳回就恢复按钮允许重新提交
+      function startAppealWatch() {
+        if (appealWatch) return;
+        var tries = 0;
+        appealWatch = setInterval(function () {
+          tries++;
+          if (tries > 90) { stopAppealWatch(); setAppealBtn('idle'); appealTip('', '审核超时，可重新提交。'); return; }
+          banRpc('appeal_status', { p_fp: deviceFP() }).then(function (d) {
+            if (!d) return;
+            if (d.status === 'pending') return;                       // 还没出结果
+            if (d.status === 'approved') {
+              stopAppealWatch();
+              setAppealBtn('busy');
+              el('appealSubmit').textContent = '已通过';
+              appealTip('ok', '申诉已通过，设备已解封，本页即将自动恢复。');
+              setTimeout(function () { try { location.reload(); } catch (e) {} }, 1200);
+              return;
+            }
+            if (d.status === 'rejected') {
+              stopAppealWatch();
+              setAppealBtn('idle');                                   // 恢复按钮，允许重新提交
+              appealTip('', '申诉未通过：' + (d.note || '不符合解封条件') + '。可修改内容后重新提交。');
+            }
+          }).catch(function () {});
+        }, 2000);
+      }
+
+      function stopAppealWatch() {
+        if (appealWatch) { clearInterval(appealWatch); appealWatch = null; }
+      }
+
       function appealSubmit() {
         var t = el('appealText'), msg = el('appealMsg'), btn = el('appealSubmit');
         if (!t || !msg || !btn) return;
+        if (appealBusy || btn.disabled) return;
+
         var text = String(t.value || '').replace(/\s+/g, ' ').trim();
-        if (text.length < 8) {
-          msg.className = 'appeal-msg';
-          msg.textContent = '请把情况写清楚一些（至少 8 个字），否则无法审核。';
+        if (text.length < 8) { appealTip('', '请把情况写清楚一些（至少 8 个字），否则无法审核。'); return; }
+
+        // 骂人等词汇：本地直接拦下，不提交、不推送到后台
+        if (hasProfane(text)) {
+          appealTip('', '内容包含骂人等词汇，申诉未提交，请修改后再试。');
           return;
         }
-        btn.disabled = true;
-        btn.textContent = '提交中…';
-        banRpc('submit_appeal', {
-          p_fp: deviceFP(),
-          p_code: appealCode || '',
-          p_content: text.slice(0, 500)
-        }).then(function (d) {
-          btn.disabled = false;
-          btn.textContent = '提交申诉';
-          if (d && d.ok) {
-            msg.className = 'appeal-msg ok';
-            msg.textContent = '已提交，机器人正在审核。通过后本页会自动恢复，无需刷新。';
-            return;
-          }
-          var err = (d && d.error) || 'unknown';
-          msg.className = 'appeal-msg';
-          msg.textContent = err === 'too_short' ? '内容太短，请补充具体说明。'
-            : err === 'too_often' ? '提交过于频繁，请 30 分钟后再试。'
-            : err === 'not_banned' ? '未查到该设备的有效封禁记录，请刷新后重试。'
-            : '提交失败，请稍后再试。';
-        }).catch(function () {
-          btn.disabled = false;
-          btn.textContent = '提交申诉';
-          msg.className = 'appeal-msg';
-          msg.textContent = '网络异常，提交失败，请稍后再试。';
-        });
+
+        appealBusy = true;
+        setAppealBtn('busy');
+        banRpc('submit_appeal', { p_fp: deviceFP(), p_code: appealCode || '', p_content: text.slice(0, 500) })
+          .then(function (d) {
+            appealBusy = false;
+            if (d && d.ok) {
+              el('appealText').disabled = true;
+              appealTip('ok', '已提交，系统正在审核，结果会在这里提示。');
+              startAppealWatch();
+              return;
+            }
+            var err = (d && d.error) || 'unknown';
+            if (err === 'pending') {
+              el('appealText').disabled = true;
+              appealTip('ok', '已有一条申诉在处理中，请等待结果。');
+              startAppealWatch();
+              return;
+            }
+            setAppealBtn('idle');
+            appealTip('', err === 'too_short' ? '内容太短，请补充具体说明。'
+              : err === 'not_banned' ? '未查到该设备的有效封禁记录，请刷新后重试。'
+              : '提交失败，请稍后再试。');
+          }).catch(function () {
+            appealBusy = false;
+            setAppealBtn('idle');
+            appealTip('', '网络异常，提交失败，请稍后再试。');
+          });
       }
 
       function bindAppeal() {
