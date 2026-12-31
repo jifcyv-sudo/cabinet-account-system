@@ -2572,11 +2572,19 @@
         return ('00000000' + h1.toString(16)).slice(-8) + ('00000000' + h2.toString(16)).slice(-8);
       }
 
+      var FP_CACHE_KEY = 'cab_fp_v1';   // 同一设备跨刷新沿用同一个指纹，否则封禁记录对不上、申诉永远"查不到"
+
       function deviceFP() {
         if (banFP) return banFP;
+        try {
+          var cached = localStorage.getItem(FP_CACHE_KEY);
+          if (cached && cached.slice(0, 1) === 'd') { banFP = cached; return banFP; }
+        } catch (e) {}
         var parts = [];
         try {
-          parts.push('scr' + screen.width + 'x' + screen.height + 'x' + (screen.availWidth || 0) + 'x' + (screen.availHeight || 0));
+          // 用 min/max 归一化：手机横竖屏切换、地址栏收起都会改 screen.width，导致同一个设备算出两个指纹
+          var sw = Math.min(screen.width, screen.height), sh = Math.max(screen.width, screen.height);
+          parts.push('scr' + sw + 'x' + sh);
           parts.push('dpr' + (window.devicePixelRatio || 1));
           parts.push('cd' + (screen.colorDepth || 0));
           parts.push('tz' + (Intl.DateTimeFormat().resolvedOptions().timeZone || ''));
@@ -2605,6 +2613,7 @@
           }
         } catch (e) {}
         banFP = 'd' + hashStr(parts.join('|'));
+        try { localStorage.setItem(FP_CACHE_KEY, banFP); } catch (e) {}
         return banFP;
       }
 
@@ -2703,9 +2712,14 @@
         }).catch(function () { scheduleBanPush(code, reason, fp); });
       }
 
+      window.addEventListener('online', function () {
+        var l = readLocalBan();
+        if (l && l.code) { banPushTries = 0; pushBan(l.code, 'online'); }
+      });
+
       function scheduleBanPush(code, reason, fp) {
         if (banPushTimer) return;
-        banPushTries = Math.min(banPushTries + 1, 8);
+        banPushTries = Math.min(banPushTries + 1, 20);
         banPushTimer = setTimeout(function () {
           banPushTimer = null;
           pushBan(code, reason, fp);
@@ -2900,7 +2914,18 @@
 
         appealBusy = true;
         setAppealBtn('busy');
-        banRpc('submit_appeal', { p_fp: deviceFP(), p_code: appealCode || '', p_content: text.slice(0, 500) })
+
+        var fpNow = deviceFP();
+        var codeNow = appealCode || ((readLocalBan() || {}).code || '');
+
+        // 先自愈：把这条封禁按当前设备指纹重新落库（ban_device 按 code upsert），
+        // 否则换过屏幕方向/指纹漂移过，就会一直报"未查到该设备的有效封禁记录"
+        banRpc('ban_device', {
+          p_fp: fpNow, p_code: codeNow, p_reason: 'appeal-sync',
+          p_ua: String(navigator.userAgent || '').slice(0, 200)
+        }).catch(function () {}).then(function () {
+        return banRpc('submit_appeal', { p_fp: fpNow, p_code: codeNow, p_content: text.slice(0, 500) });
+        })
           .then(function (d) {
             appealBusy = false;
             if (d && d.ok) {
@@ -2918,7 +2943,7 @@
             }
             setAppealBtn('idle');
             appealTip('', err === 'too_short' ? '内容太短，请补充具体说明。'
-              : err === 'not_banned' ? '未查到该设备的有效封禁记录，请刷新后重试。'
+              : err === 'not_banned' ? '未查到该设备的有效封禁记录，请刷新后重试（代码 ' + (codeNow || '无') + '）。'
               : '提交失败，请稍后再试。');
           }).catch(function () {
             appealBusy = false;
@@ -2940,8 +2965,12 @@
 
       function startBanCheck() {
         var local = readLocalBan();
-        if (local && local.code) showBanPage(local.code);   // 本地有标记：先拦，不等网络
-        serverBanCheck();                                   // 再和服务端对一次
+        if (local && local.code) {
+          showBanPage(local.code);            // 本地有标记：先拦，不等网络
+          banPushTries = 0;
+          pushBan(local.code, 'restore');     // 每次进站都补写一次库（upsert 按 code），保证后台一定有这条处罚记录
+        }
+        serverBanCheck();                     // 再和服务端对一次
       }
 
       var banned = false;
