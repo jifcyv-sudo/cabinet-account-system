@@ -2139,6 +2139,7 @@
         lockEverything(g);
         bootHide();
         try { if (window.speechSynthesis) window.speechSynthesis.cancel(); } catch (e) {}
+        startUnbanWatch();   // 命中即开始盯解封，管理员放行后自动恢复
       }
 
       function fullCheck() {
@@ -2618,16 +2619,48 @@
         }).catch(function (e) { if (t) clearTimeout(t); throw e; });
       }
 
+      // ===== 本地封禁标记：localStorage + sessionStorage + Cookie 三重落地 =====
+      // 只写 localStorage 时，无痕/清缓存/换浏览器/被系统回收都会丢，刷新就"解封"了
+      var BAN_COOKIE = 'cab_ban_v1';
+
+      function banCookieSet(code) {
+        try {
+          document.cookie = BAN_COOKIE + '=' + encodeURIComponent(code)
+            + ';path=/;max-age=315360000;SameSite=Lax';
+        } catch (e) {}
+      }
+
+      function banCookieGet() {
+        try {
+          var m = document.cookie.match(new RegExp('(?:^|; )' + BAN_COOKIE + '=([^;]*)'));
+          return m ? decodeURIComponent(m[1]) : '';
+        } catch (e) { return ''; }
+      }
+
+      function banCookieClear() {
+        try { document.cookie = BAN_COOKIE + '=;path=/;max-age=0;SameSite=Lax'; } catch (e) {}
+      }
+
       function readLocalBan() {
-        try { return JSON.parse(localStorage.getItem(BAN_KEY) || 'null'); } catch (e) { return null; }
+        var v = null;
+        try { v = JSON.parse(localStorage.getItem(BAN_KEY) || 'null'); } catch (e) { v = null; }
+        if (v && v.code) return v;
+        var c = banCookieGet();
+        if (c) return { code: c, at: Date.now() };
+        return null;
       }
 
       function saveLocalBan(code) {
+        if (!code) return;
         try { localStorage.setItem(BAN_KEY, JSON.stringify({ code: code, at: Date.now() })); } catch (e) {}
+        try { sessionStorage.setItem(BAN_KEY, JSON.stringify({ code: code, at: Date.now() })); } catch (e) {}
+        banCookieSet(code);
       }
 
       function clearLocalBan() {
         try { localStorage.removeItem(BAN_KEY); } catch (e) {}
+        try { sessionStorage.removeItem(BAN_KEY); } catch (e) {}
+        banCookieClear();
       }
 
       function genBanCode() {
@@ -2644,17 +2677,38 @@
         return out;
       }
 
-      // 生成并上报封禁代码（同一设备只发一次）
-      function registerBan(reason) {
-        if (banCode) return banCode;
-        banCode = genBanCode();
-        saveLocalBan(banCode);
+      // ===== 封禁上报：写库失败就退避重试，直到服务器确认，绝不"报一次就算了" =====
+      var banPushTimer = null;
+      var banPushTries = 0;
+
+      function pushBan(code, reason, fp) {
+        if (!code) return;
         banRpc('ban_device', {
-          p_fp: deviceFP(),
-          p_code: banCode,
+          p_fp: fp || deviceFP(),
+          p_code: code,
           p_reason: String(reason || '').slice(0, 200),
           p_ua: String(navigator.userAgent || '').slice(0, 200)
-        }).catch(function () {});
+        }).then(function (d) {
+          if (d && (d.ok === true || d.success === true)) { banPushTries = 0; return; }
+          scheduleBanPush(code, reason, fp);
+        }).catch(function () { scheduleBanPush(code, reason, fp); });
+      }
+
+      function scheduleBanPush(code, reason, fp) {
+        if (banPushTimer) return;
+        banPushTries = Math.min(banPushTries + 1, 8);
+        banPushTimer = setTimeout(function () {
+          banPushTimer = null;
+          pushBan(code, reason, fp);
+        }, Math.min(30000, 1500 * banPushTries));
+      }
+
+      // 生成并上报封禁代码（同一设备沿用同一个代码）
+      function registerBan(reason) {
+        if (banCode) { pushBan(banCode, reason); return banCode; }
+        banCode = genBanCode();
+        saveLocalBan(banCode);
+        pushBan(banCode, reason);
         return banCode;
       }
 
@@ -2688,16 +2742,42 @@
       var unbanTimer = null;
       var unbanProbing = false;
 
+      // 服务端权威判定：只有服务端明确"这条封禁记录已被解除"(known && !banned)才放行
+      function serverBanCheck(done) {
+        var local = readLocalBan();
+        var code = (local && local.code) ? local.code : '';
+        var body = { p_fp: deviceFP() };
+        if (code) body.p_code = code;
+        banRpc('check_ban', body).then(function (d) {
+          if (d && d.banned === true) {             // 服务器有封禁记录：无条件拦
+            var c = d.code || code || '未知';
+            saveLocalBan(c);
+            showBanPage(c);
+            if (done) done('banned');
+            return;
+          }
+          if (d && d.known === true && d.banned === false) {   // 管理员确实解封了
+            clearLocalBan();
+            if (done) done('cleared');
+            try { location.reload(); } catch (e) {}
+            return;
+          }
+          // 服务器不认识这个代码（当初没写进库 / 记录被删）：保持拦截，同时补报
+          if (code) {
+            pushBan(code, 'sync');
+            showBanPage(code);
+          }
+          if (done) done('unknown');
+        }).catch(function () {
+          if (code) showBanPage(code);              // 请求失败也绝不放行
+          if (done) done('error');
+        });
+      }
+
       function probeUnban() {
         if (unbanProbing || !banned) return;
         unbanProbing = true;
-        banRpc('check_ban', { p_fp: deviceFP() }).then(function (d) {
-          unbanProbing = false;
-          if (!d) return;
-          if (d.banned) return;                     // 还在封禁中
-          clearLocalBan();                          // 已解封：清本地标记并立即恢复
-          try { location.reload(); } catch (e) {}
-        }).catch(function () { unbanProbing = false; });
+        serverBanCheck(function () { unbanProbing = false; });
       }
 
       function startUnbanWatch() {
@@ -2838,20 +2918,8 @@
 
       function startBanCheck() {
         var local = readLocalBan();
-        if (local && local.code) showBanPage(local.code);
-
-        banRpc('check_ban', { p_fp: deviceFP() }).then(function (d) {
-          if (!d) return;
-          if (d.banned) {
-            saveLocalBan(d.code);
-            showBanPage(d.code);
-            return;
-          }
-          if (local && local.code && !banned) {            // 已解封但未标记豁免，清掉本地标记
-            clearLocalBan();
-            location.reload();
-          }
-        }).catch(function () {});
+        if (local && local.code) showBanPage(local.code);   // 本地有标记：先拦，不等网络
+        serverBanCheck();                                   // 再和服务端对一次
       }
 
       var banned = false;
