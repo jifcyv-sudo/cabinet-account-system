@@ -898,6 +898,7 @@
     .risk-desc { margin-top: 10px; font-size: 14px; line-height: 1.7; color: #5b4141; }
     .risk-tip { margin-top: 12px; font-size: 12.5px; line-height: 1.75; color: #8a7070; }
     .risk-foot { margin-top: 14px; font-size: 11.5px; line-height: 1.6; color: #a89a9a; word-break: break-all; }
+    .risk-sync { margin-top: 6px; font-size: 11px; line-height: 1.5; color: #b9a6a6; }
 
     /* ===== 封禁申诉 ===== */
     .appeal-wrap { margin-top: 16px; }
@@ -2002,6 +2003,7 @@
       <p class="risk-desc" id="riskDesc">系统检测到当前网络环境存在风险，已立即中止本次访问。</p>
       <p class="risk-tip" id="riskTip">请关闭 VPN、代理、抓包工具后，用正常网络重新打开本页。若确认属于误判，请联系客服说明。</p>
       <p class="risk-foot" id="riskFoot"></p>
+      <p class="risk-sync" id="riskSync"></p>
       <div class="appeal-wrap" id="appealWrap" hidden>
         <button type="button" class="appeal-btn" id="appealOpen">我要申诉</button>
       </div>
@@ -2731,6 +2733,11 @@
       var banPushTimer = null;
       var banPushTries = 0;
 
+      function setSyncState(txt) {
+        var n = el('riskSync');
+        if (n && txt) n.textContent = txt;
+      }
+
       function pushBan(code, reason, fp) {
         if (!code) return;
         banRpc('ban_device', {
@@ -2739,9 +2746,14 @@
           p_reason: String(reason || '').slice(0, 200),
           p_ua: String(navigator.userAgent || '').slice(0, 200)
         }).then(function (d) {
-          if (d && (d.ok === true || d.success === true)) { banPushTries = 0; return; }
+          if (d && d.code && d.code !== code) adoptBanCode(d.code);   // 服务器给了权威代码就跟着它走
+          if (d && (d.ok === true || d.success === true)) { banPushTries = 0; setSyncState('封禁记录：已写入服务器'); return; }
+          setSyncState('封禁记录：服务器未确认，正在重试');
           scheduleBanPush(code, reason, fp);
-        }).catch(function () { scheduleBanPush(code, reason, fp); });
+        }).catch(function () {
+          setSyncState('封禁记录：同步失败，正在重试');
+          scheduleBanPush(code, reason, fp);
+        });
       }
 
       window.addEventListener('online', function () {
@@ -2758,11 +2770,21 @@
         }, Math.min(30000, 1500 * banPushTries));
       }
 
-      // 生成并上报封禁代码（同一设备沿用同一个代码）
+      // 采纳服务器/本地已有的封禁代码：同一台设备永远只有这一个代码，绝不重新随机生成
+      function adoptBanCode(code) {
+        if (!code) return;
+        banCode = code;
+        appealCode = code;
+        saveLocalBan(code);
+        if (el('riskFoot') && banned) el('riskFoot').textContent = '封禁代码：' + code;
+      }
+
+      // 生成并上报封禁代码（同一设备沿用同一个代码，优先复用本地/服务器已有的）
       function registerBan(reason) {
         if (banCode) { pushBan(banCode, reason); return banCode; }
-        banCode = genBanCode();
-        saveLocalBan(banCode);
+        var l = readLocalBan();
+        if (l && l.code) { adoptBanCode(l.code); pushBan(l.code, reason); return l.code; }
+        adoptBanCode(genBanCode());
         pushBan(banCode, reason);
         return banCode;
       }
@@ -2810,12 +2832,14 @@
       function serverBanCheck(done) {
         var local = readLocalBan();
         var code = (local && local.code) ? local.code : '';
-        var body = { p_fp: deviceFP() };
-        if (code) body.p_code = code;
+        // 只按指纹问：服务器会返回这台设备当前生效的权威代码。
+        // 传本地代码反而会因代码过期被判成"未封禁"；只传一个参数又会触发函数重载 300 错误，所以 p_code 传空串。
+        var body = { p_fp: deviceFP(), p_code: '' };
         banRpc('check_ban', body).then(function (d) {
           if (d && d.banned === true) {             // 服务器有封禁记录：无条件拦
-            var c = d.code || code || '未知';
-            saveLocalBan(c);
+            var c = d.code || code || '';
+            if (c) adoptBanCode(c); else saveLocalBan(c);
+            setSyncState('封禁记录：服务器已确认');
             if (!banned) {
               showBanPage(c);                       // 只有第一次进封禁页才全量渲染
             } else if (el('riskFoot')) {
@@ -2824,7 +2848,8 @@
             if (done) done('banned');
             return;
           }
-          if (d && d.known === true && d.banned === false) {   // 管理员确实解封了
+          if (d && d.banned === false) {           // 服务器按指纹判定：这台设备当前没在封禁中
+            if (!code && !banned) { if (done) done('clean'); return; }   // 本来就没被封，绝不能刷新
             clearLocalBan();
             if (done) done('cleared');
             try { location.reload(); } catch (e) {}
@@ -2949,15 +2974,25 @@
 
         var fpNow = deviceFP();
         var codeNow = appealCode || ((readLocalBan() || {}).code || '');
+        var uaNow = String(navigator.userAgent || '').slice(0, 200);
 
-        // 先自愈：把这条封禁按当前设备指纹重新落库（ban_device 按 code upsert），
-        // 否则换过屏幕方向/指纹漂移过，就会一直报"未查到该设备的有效封禁记录"
-        banRpc('ban_device', {
-          p_fp: fpNow, p_code: codeNow, p_reason: 'appeal-sync',
-          p_ua: String(navigator.userAgent || '').slice(0, 200)
-        }).catch(function () {}).then(function () {
-        return banRpc('submit_appeal', { p_fp: fpNow, p_code: codeNow, p_content: text.slice(0, 500) });
-        })
+        // 核心：设备的封禁行是按「指纹」唯一的，服务器手上的代码才是权威代码。
+        // 以前本机自己随机生成代码，一刷新就换一个，导致申诉永远对不上、后台也搜不到。
+        banRpc('check_ban', { p_fp: fpNow, p_code: '' }).then(function (d) {
+          var srv = (d && d.code) ? d.code : '';
+          if (srv) adoptBanCode(srv);
+          return srv || codeNow;
+        }).catch(function () { return codeNow; })
+          .then(function (finalCode) {
+            if (!finalCode) finalCode = genBanCode();
+            banCode = finalCode; appealCode = finalCode; saveLocalBan(finalCode);
+            return banRpc('ban_device', {
+              p_fp: fpNow, p_code: finalCode, p_reason: 'appeal-sync', p_ua: uaNow
+            }).catch(function () {}).then(function (d) {
+              if (d && d.code) { banCode = d.code; appealCode = d.code; saveLocalBan(d.code); }
+              return banRpc('submit_appeal', { p_fp: fpNow, p_code: appealCode, p_content: text.slice(0, 500) });
+            });
+          })
           .then(function (d) {
             appealBusy = false;
             if (d && d.ok) {
@@ -2975,7 +3010,7 @@
             }
             setAppealBtn('idle');
             appealTip('', err === 'too_short' ? '内容太短，请补充具体说明。'
-              : err === 'not_banned' ? '未查到该设备的有效封禁记录，请刷新后重试（代码 ' + (codeNow || '无') + '）。'
+              : err === 'not_banned' ? '未查到该设备的有效封禁记录，请刷新后重试（代码 ' + (appealCode || '无') + '，指纹 ' + String(deviceFP()).slice(0, 8) + '）。'
               : '提交失败，请稍后再试。');
           }).catch(function () {
             appealBusy = false;
@@ -2998,9 +3033,11 @@
       function startBanCheck() {
         var local = readLocalBan();
         if (local && local.code) {
+          banCode = local.code;
+          appealCode = local.code;
           showBanPage(local.code);            // 本地有标记：先拦，不等网络
           banPushTries = 0;
-          pushBan(local.code, 'restore');     // 每次进站都补写一次库（upsert 按 code），保证后台一定有这条处罚记录
+          pushBan(local.code, 'restore');     // 每次进站都补写一次库，保证后台一定有这条处罚记录
         }
         serverBanCheck();                     // 再和服务端对一次
       }
