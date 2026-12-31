@@ -871,6 +871,76 @@
     .risk-tip { margin-top: 12px; font-size: 12.5px; line-height: 1.75; color: #8a7070; }
     .risk-foot { margin-top: 14px; font-size: 11.5px; line-height: 1.6; color: #a89a9a; word-break: break-all; }
 
+    /* ===== 封禁申诉 ===== */
+    .appeal-wrap { margin-top: 16px; }
+    .appeal-wrap[hidden] { display: none; }
+    .appeal-btn {
+      width: 100%;
+      padding: 11px 16px;
+      font-size: 13.5px;
+      font-weight: 600;
+      color: #fff;
+      background: linear-gradient(135deg, #2f6bff, #1b4fd8);
+      border: 0;
+      border-radius: 12px;
+      box-shadow: 0 8px 20px rgba(47, 107, 255, .28);
+      cursor: pointer;
+    }
+    .appeal-btn:active { transform: translateY(1px); }
+    .appeal-sheet {
+      position: fixed;
+      inset: 0;
+      z-index: 3200;
+      display: grid;
+      place-items: center;
+      padding: 20px;
+      background: rgba(17, 20, 26, .45);
+      backdrop-filter: blur(3px);
+    }
+    .appeal-sheet[hidden] { display: none; }
+    .appeal-card {
+      width: 100%;
+      max-width: 380px;
+      background: #fff;
+      border-radius: 18px;
+      padding: 20px 18px 18px;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, .3);
+    }
+    .appeal-card h3 { font-size: 16px; font-weight: 800; color: #1f2733; }
+    .appeal-sub { margin-top: 8px; font-size: 12.5px; line-height: 1.7; color: #6b7280; }
+    .appeal-card textarea {
+      margin-top: 12px;
+      width: 100%;
+      min-height: 120px;
+      max-height: 200px;
+      padding: 12px;
+      font-size: 13.5px;
+      line-height: 1.7;
+      color: #1f2733;
+      background: #f7f9fc;
+      border: 1px solid #dde4ee;
+      border-radius: 12px;
+      resize: vertical;
+      outline: none;
+    }
+    .appeal-card textarea:focus { border-color: #2f6bff; background: #fff; }
+    .appeal-count { margin-top: 6px; text-align: right; font-size: 11.5px; color: #9aa4b2; }
+    .appeal-actions { margin-top: 14px; display: flex; gap: 10px; }
+    .appeal-actions button {
+      flex: 1;
+      padding: 11px 12px;
+      font-size: 13.5px;
+      font-weight: 600;
+      border-radius: 12px;
+      border: 0;
+      cursor: pointer;
+    }
+    .appeal-cancel { background: #eef1f6; color: #4b5563; }
+    .appeal-submit { background: #2f6bff; color: #fff; }
+    .appeal-submit:disabled { opacity: .6; }
+    .appeal-msg { margin-top: 10px; font-size: 12.5px; line-height: 1.6; color: #b3261e; }
+    .appeal-msg.ok { color: #157347; }
+
   </style>
 </head>
 <body>
@@ -1897,6 +1967,22 @@
       <p class="risk-desc" id="riskDesc">系统检测到当前网络环境存在风险，已立即中止本次访问。</p>
       <p class="risk-tip" id="riskTip">请关闭 VPN、代理、抓包工具后，用正常网络重新打开本页。若确认属于误判，请联系客服说明。</p>
       <p class="risk-foot" id="riskFoot"></p>
+      <div class="appeal-wrap" id="appealWrap" hidden>
+        <button type="button" class="appeal-btn" id="appealOpen">我要申诉</button>
+      </div>
+    </div>
+    <div class="appeal-sheet" id="appealSheet" hidden>
+      <div class="appeal-card">
+        <h3>提交申诉</h3>
+        <p class="appeal-sub">请如实说明：若属误判，请描述当时的网络与操作；若确有过错，请诚恳说明并保证不再犯。系统会自动审核。</p>
+        <textarea id="appealText" maxlength="500" placeholder="例如：我一直用家里的宽带，没有开任何代理、VPN 或抓包工具，只是正常输入卡密，属于误封，希望复核。"></textarea>
+        <div class="appeal-count"><span id="appealCount">0</span>/500</div>
+        <div class="appeal-actions">
+          <button type="button" class="appeal-cancel" id="appealCancel">取消</button>
+          <button type="button" class="appeal-submit" id="appealSubmit">提交申诉</button>
+        </div>
+        <p class="appeal-msg" id="appealMsg"></p>
+      </div>
     </div>
   </div>
 
@@ -2037,6 +2123,7 @@
         if (desc) desc.textContent = '系统检测到当前网络环境存在风险（' + reason + '），已立即中止本次访问。';
         if (el('riskTip')) el('riskTip').textContent = '该设备已被永久封禁，换网络、换浏览器、清缓存都不起作用。如需申诉，请联系客服并提供下方封禁代码。';
         if (el('riskFoot')) el('riskFoot').textContent = '封禁代码：' + code;
+        if (el('appealWrap')) el('appealWrap').hidden = true;
         if (g) g.hidden = false;
 
         var input = el('secretKey');
@@ -2587,8 +2674,10 @@
         var g = el('riskGate');
         if (el('riskTitle')) el('riskTitle').textContent = '因作弊违规已被封禁';
         if (el('riskDesc')) el('riskDesc').textContent = '该设备检测到违规作弊行为，已被永久封禁，本站不再提供任何服务。';
-        if (el('riskTip')) el('riskTip').textContent = '如需申诉，请联系客服并提供下方封禁代码。解封前换网络、换浏览器、清缓存都不起作用；管理员解封后本页会自动恢复。';
+        if (el('riskTip')) el('riskTip').textContent = '如需申诉，点下方「我要申诉」写清当时的情况，系统会立即审核；解封前换网络、换浏览器、清缓存都不起作用，解封后本页会自动恢复。';
         if (el('riskFoot')) el('riskFoot').textContent = '封禁代码：' + (code || '未知');
+        appealCode = code || '';
+        if (el('appealWrap')) el('appealWrap').hidden = false;
 
         var input = el('secretKey');
         if (input) { input.value = ''; input.disabled = true; }
@@ -2626,6 +2715,68 @@
         });
         window.addEventListener('focus', probeUnban);
         window.addEventListener('pageshow', probeUnban);
+      }
+
+      // ===== 封禁申诉：由管理员端的机器人审核，通过后本页 1.5 秒内自动恢复 =====
+      var appealCode = '';
+
+      function appealOpenSheet() {
+        if (el('appealSheet')) el('appealSheet').hidden = false;
+        var t = el('appealText');
+        if (t) { t.focus(); }
+        if (el('appealMsg')) { el('appealMsg').textContent = ''; el('appealMsg').className = 'appeal-msg'; }
+      }
+
+      function appealCloseSheet() {
+        if (el('appealSheet')) el('appealSheet').hidden = true;
+      }
+
+      function appealSubmit() {
+        var t = el('appealText'), msg = el('appealMsg'), btn = el('appealSubmit');
+        if (!t || !msg || !btn) return;
+        var text = String(t.value || '').replace(/\s+/g, ' ').trim();
+        if (text.length < 8) {
+          msg.className = 'appeal-msg';
+          msg.textContent = '请把情况写清楚一些（至少 8 个字），否则无法审核。';
+          return;
+        }
+        btn.disabled = true;
+        btn.textContent = '提交中…';
+        banRpc('submit_appeal', {
+          p_fp: deviceFP(),
+          p_code: appealCode || '',
+          p_content: text.slice(0, 500)
+        }).then(function (d) {
+          btn.disabled = false;
+          btn.textContent = '提交申诉';
+          if (d && d.ok) {
+            msg.className = 'appeal-msg ok';
+            msg.textContent = '已提交，机器人正在审核。通过后本页会自动恢复，无需刷新。';
+            return;
+          }
+          var err = (d && d.error) || 'unknown';
+          msg.className = 'appeal-msg';
+          msg.textContent = err === 'too_short' ? '内容太短，请补充具体说明。'
+            : err === 'too_often' ? '提交过于频繁，请 30 分钟后再试。'
+            : err === 'not_banned' ? '未查到该设备的有效封禁记录，请刷新后重试。'
+            : '提交失败，请稍后再试。';
+        }).catch(function () {
+          btn.disabled = false;
+          btn.textContent = '提交申诉';
+          msg.className = 'appeal-msg';
+          msg.textContent = '网络异常，提交失败，请稍后再试。';
+        });
+      }
+
+      function bindAppeal() {
+        var open = el('appealOpen'), close = el('appealCancel'), send = el('appealSubmit'), t = el('appealText');
+        if (open) open.addEventListener('click', function (e) { e.preventDefault(); appealOpenSheet(); });
+        if (close) close.addEventListener('click', function (e) { e.preventDefault(); appealCloseSheet(); });
+        if (send) send.addEventListener('click', function (e) { e.preventDefault(); appealSubmit(); });
+        if (t) t.addEventListener('input', function () {
+          var c = el('appealCount');
+          if (c) c.textContent = String(t.value.length);
+        });
       }
 
       function startBanCheck() {
@@ -2759,6 +2910,7 @@
         step();
       }
 
+      bindAppeal();
       startBanCheck();
       noteBoot();               // 短时间反复刷新 → 抓包复现特征
       bootCheck();

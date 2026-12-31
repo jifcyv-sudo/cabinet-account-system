@@ -308,6 +308,22 @@
 .ban-hit { margin-bottom: 8px; }
 .ban-hit .ban-row { padding-left: 10px; padding-right: 10px; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; border-bottom: 1px solid #e2e8f0; }
 .ban-tools[hidden], .ban-list[hidden] { display: none !important; }
+
+/* 申诉审核 */
+.ap-tools { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 10px; }
+.ap-tip { font-size: 12px; line-height: 1.7; color: var(--txt-dim); background: #f5f8fd; border: 1px solid #e3ebf6; border-radius: 8px; padding: 10px 12px; margin-bottom: 10px; }
+.ap-list { display: flex; flex-direction: column; }
+.ap-row { padding: 11px 0; border-bottom: 1px dashed #d9e2ec; display: flex; flex-direction: column; gap: 6px; }
+.ap-row:last-child { border-bottom: none; }
+.ap-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.ap-body { font-size: 13px; line-height: 1.7; color: var(--txt); word-break: break-word; background: #fbfcfe; border: 1px solid #eef2f8; border-radius: 8px; padding: 9px 11px; }
+.ap-meta { font-size: 11.5px; color: var(--txt-dim); }
+.ap-tag { flex: none; font-size: 11.5px; font-weight: 600; padding: 3px 8px; border-radius: 999px; }
+.ap-tag.pending { color: #b45309; background: #fef3c7; }
+.ap-tag.approved { color: #157347; background: #d9f2e3; }
+.ap-tag.rejected { color: #b3261e; background: #fdecec; }
+.ap-acts { display: flex; gap: 8px; }
+.ap-acts .btn { padding: 6px 12px; font-size: 12.5px; }
 .ban-hit-note { font-size: 12px; color: var(--muted, #64748b); margin: 0 0 6px; }
 .ban-miss { font-size: 12.5px; color: var(--amber); background: var(--amber-light); border: 1px solid #f5e3c3; border-radius: 7px; padding: 9px 11px; }
 .ban-flag { flex: none; font-size: 11.5px; color: var(--green); background: var(--green-light); border: 1px solid #cdebd6; border-radius: 999px; padding: 3px 8px; }
@@ -399,6 +415,23 @@
         <span class="ban-tip">封禁为永久，按设备记；解封后该设备的不同浏览器都能立刻恢复。</span>
       </div>
       <div class="ban-list" id="banList"><div class="empty">正在读取…</div></div>
+    </section>
+
+    <section class="panel" id="appealPanel">
+      <div class="panel-title">
+        <h3>申诉审核</h3>
+        <span class="hint"><span id="apPending">0</span> 条待处理</span>
+      </div>
+      <div class="ap-tools">
+        <label class="switch">
+          <input type="checkbox" id="botToggle">
+          <span class="slider"></span>
+          <span class="maint-state" id="botState">机器人审核已关闭</span>
+        </label>
+        <button class="btn btn-light" type="button" id="apRefreshBtn">刷新申诉</button>
+      </div>
+      <div class="ap-tip">机器人每 3 秒扫描一次新申诉：含辱骂、无理取闹、威胁的自动驳回；说明误封或诚恳道歉、且没有脏话的自动解封。判断不出来的留在「待处理」等你手动处理。</div>
+      <div class="ap-list" id="apList"><div class="empty">暂无申诉。</div></div>
     </section>
 
     <section class="panel">
@@ -1561,6 +1594,126 @@ function setAddFieldError(id,message){var input=$(id),field=input&&input.closest
     }, 1000);
   }
 
+  // ===== 封禁申诉 + 机器人审核 =====
+  var AP_SEL = '/ban_appeals?select=id,fp,code,content,status,note,created_at&order=created_at.desc&limit=60';
+  var botTimer = null;
+
+  function judgeAppeal(text) {
+    var t = String(text || '');
+    var prof = ['傻逼','煞笔','沙比','智障','脑残','废物','垃圾','恶心','滚蛋','妈的','他妈的','操你','狗东西','畜生','骗子系统','破系统','狗管理','去死'];
+    var apology = ['对不起','抱歉','不好意思','我错了','我不该','不该作弊','以后不会','再也不会','不会再犯','保证不再','求原谅','谅解','原谅我'];
+    var falseAlarm = ['误封','误判','没作弊','没有作弊','正常使用','没用代理','没有用代理','没开代理','没开vpn','没有开vpn','没挂梯子','什么都没做','不是我的设备','只是正常查询','只是刷新','没有攻击','家里宽带','正常输入'];
+    var absurd = ['赔钱','赔我','必须马上','赶紧给我解','凭什么封','不给我就','举报你们','曝光你们','天天来闹'];
+
+    var hasProf = prof.some(function (w) { return t.indexOf(w) >= 0; });
+    var hasApology = apology.some(function (w) { return t.indexOf(w) >= 0; });
+    var hasFalse = falseAlarm.some(function (w) { return t.indexOf(w) >= 0; });
+    var hasAbsurd = absurd.some(function (w) { return t.indexOf(w) >= 0; });
+    var long = t.replace(/\s+/g, '').length >= 12;
+
+    if (hasProf) return { act: 'rejected', note: '机器人驳回：内容包含辱骂用语' };
+    if (hasAbsurd && !hasApology) return { act: 'rejected', note: '机器人驳回：内容属于无理取闹或威胁' };
+    if ((hasApology || hasFalse) && long) {
+      return { act: 'approved', note: '机器人通过：' + (hasApology ? '诚恳说明并道歉' : '说明属于误封') + '，且无辱骂内容' };
+    }
+    return { act: 'wait', note: '机器人无法判断，转人工处理' };
+  }
+
+  function apTag(st) {
+    var map = { pending: ['pending', '待处理'], approved: ['approved', '已通过'], rejected: ['rejected', '已驳回'] };
+    var m = map[st] || ['pending', st];
+    return '<span class="ap-tag ' + m[0] + '">' + m[1] + '</span>';
+  }
+
+  function renderAppeals(rows) {
+    var list = document.getElementById('apList');
+    var pend = document.getElementById('apPending');
+    if (!list) return;
+    rows = rows || [];
+    var pendingCount = rows.filter(function (r) { return r.status === 'pending'; }).length;
+    if (pend) pend.textContent = String(pendingCount);
+    if (!rows.length) { list.innerHTML = '<div class="empty">暂无申诉。</div>'; return; }
+    list.innerHTML = rows.map(function (r) {
+      var acts = r.status === 'pending'
+        ? '<div class="ap-acts"><button class="btn btn-blue ap-ok" type="button" data-id="' + r.id + '" data-code="' + escapeHtml(r.code) + '">通过并解封</button>'
+          + '<button class="btn btn-light ap-no" type="button" data-id="' + r.id + '">驳回</button></div>'
+        : '';
+      return '<div class="ap-row">'
+        + '<div class="ap-head">' + apTag(r.status)
+        + '<span class="ban-code">' + escapeHtml(r.code || '-') + '</span>'
+        + '<span class="ap-meta">' + escapeHtml(formatTime(r.created_at)) + '</span></div>'
+        + '<div class="ap-body">' + escapeHtml(r.content || '') + '</div>'
+        + (r.note ? '<div class="ap-meta">' + escapeHtml(r.note) + '</div>' : '')
+        + acts + '</div>';
+    }).join('');
+  }
+
+  async function loadAppeals() {
+    try {
+      var rows = await api(AP_SEL);
+      renderAppeals(rows);
+      return rows;
+    } catch (e) {
+      var list = document.getElementById('apList');
+      if (list) list.innerHTML = '<div class="empty">读取失败：' + escapeHtml(e && e.message ? e.message : '未知错误') + '</div>';
+      return [];
+    }
+  }
+
+  async function closeAppeal(id, status, note) {
+    await api('/rpc/close_appeal', { method: 'POST', body: JSON.stringify({ p_id: Number(id), p_status: status, p_note: note || '' }) });
+  }
+
+  async function approveAppeal(id, code, note) {
+    try {
+      await closeAppeal(id, 'approved', note || '管理员手动通过');
+      if (code) await api('/rpc/unban_device', { method: 'POST', body: JSON.stringify({ p_code: code }) });
+      toast('已通过并解封 ' + code);
+    } catch (e) {
+      toast('处理失败：' + (e && e.message ? e.message : '未知错误'));
+    }
+    loadAppeals(); loadBans();
+  }
+
+  async function rejectAppeal(id, note) {
+    try {
+      await closeAppeal(id, 'rejected', note || '管理员驳回');
+      toast('已驳回该申诉');
+    } catch (e) {
+      toast('处理失败：' + (e && e.message ? e.message : '未知错误'));
+    }
+    loadAppeals();
+  }
+
+  async function botScan() {
+    var rows = await loadAppeals();
+    var pending = rows.filter(function (r) { return r.status === 'pending'; });
+    for (var i = 0; i < pending.length; i++) {
+      var r = pending[i];
+      var v = judgeAppeal(r.content);
+      if (v.act === 'rejected') {
+        try { await closeAppeal(r.id, 'rejected', v.note); } catch (e) {}
+      } else if (v.act === 'approved') {
+        try {
+          await closeAppeal(r.id, 'approved', v.note);
+          await api('/rpc/unban_device', { method: 'POST', body: JSON.stringify({ p_code: r.code }) });
+        } catch (e) {}
+      }
+    }
+    if (pending.length) { loadAppeals(); loadBans(); }
+  }
+
+  function botApply(on) {
+    var st = document.getElementById('botState');
+    if (st) st.textContent = on ? '机器人审核已开启（每 3 秒扫描）' : '机器人审核已关闭';
+    try { localStorage.setItem('cab_bot_on_v1', on ? '1' : '0'); } catch (e) {}
+    if (botTimer) { clearInterval(botTimer); botTimer = null; }
+    if (on) { botTimer = setInterval(function () {
+      var page = document.getElementById('adminPage');
+      if (page && page.classList.contains('show')) botScan();
+    }, 3000); botScan(); }
+  }
+
   document.addEventListener('DOMContentLoaded', function () {
     box = document.getElementById('banList');
     cnt = document.getElementById('banCount');
@@ -1589,6 +1742,26 @@ function setAddFieldError(id,message){var input=$(id),field=input&&input.closest
     if (box) box.addEventListener('click', unbanDelegate);
     var hitBox = document.getElementById('banSearchResult');   // 搜索结果里的那一条也能直接解封
     if (hitBox) hitBox.addEventListener('click', unbanDelegate);
+
+    // 申诉：手动处理 + 机器人开关 + 轮询
+    var apList = document.getElementById('apList');
+    if (apList) apList.addEventListener('click', function (ev) {
+      var ok = ev.target.closest ? ev.target.closest('.ap-ok') : null;
+      var no = ev.target.closest ? ev.target.closest('.ap-no') : null;
+      if (ok) return approveAppeal(ok.getAttribute('data-id'), ok.getAttribute('data-code'));
+      if (no) return rejectAppeal(no.getAttribute('data-id'));
+    });
+    var apRefresh = document.getElementById('apRefreshBtn');
+    if (apRefresh) apRefresh.addEventListener('click', function () { loadAppeals(); toast('申诉列表已刷新'); });
+    var botToggle = document.getElementById('botToggle');
+    if (botToggle) {
+      var saved = '0';
+      try { saved = localStorage.getItem('cab_bot_on_v1') || '0'; } catch (e) { saved = '0'; }
+      botToggle.checked = saved === '1';
+      botApply(botToggle.checked);
+      botToggle.addEventListener('change', function () { botApply(botToggle.checked); });
+    }
+    setTimeout(function () { loadAppeals(); }, 900);
     // 登录进后台后自动加载，并每 12 秒刷新一次
     setInterval(function () {
       var page = document.getElementById('adminPage');
