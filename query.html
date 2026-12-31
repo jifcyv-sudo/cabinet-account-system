@@ -2685,7 +2685,7 @@
 
       function banRpc(name, body) {
         var ctrl = ('AbortController' in window) ? new AbortController() : null;
-        var t = ctrl ? setTimeout(function () { ctrl.abort(); }, 6000) : null;
+        var t = ctrl ? setTimeout(function () { ctrl.abort(); }, 15000) : null;   // 手机弱网下 6 秒太短，容易白白失败
         return fetch(BAN_API + name, {
           method: 'POST',
           cache: 'no-store',
@@ -2806,7 +2806,9 @@
           txt.textContent = '已写入服务器 100%';
           return;
         }
-        txt.textContent = '正在写入服务器 ' + pct + '%（请勿关闭页面，等待写入完成）';
+        txt.textContent = '正在写入服务器 ' + pct + '%'
+          + (banPushTries > 0 ? '（第 ' + banPushTries + ' 次重试）' : '')
+          + '（请勿关闭页面，等待写入完成）';
       }
 
       function syncConfirm() {
