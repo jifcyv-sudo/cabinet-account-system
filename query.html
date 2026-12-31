@@ -2083,6 +2083,31 @@
       var BAN_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
       var BAN_API = 'https://fkerpglcsaiukcxxmvtu.supabase.co/rest/v1/rpc/';
       var BAN_PUBKEY = 'sb_publishable_7lq0AJ448RD1TSE2uWzN5A_7CHbq4Kd';
+      // ===== 内置密钥（拆段存放，别当成一个完整字符串直接抄）=====
+      var APP_K1 = 'bmt-q7', APP_K2 = 'xk9-20', APP_K3 = '26#v1', APP_K4 = '-xS9';
+      function appSecret() { return APP_K1 + APP_K2 + APP_K3 + APP_K4; }
+
+      // 只有这几个接口需要签名，其余（申诉、审核状态）保持原样
+      var SIGNED_RPC = { ban_device: 1, check_ban: 1, risk_hit: 1, risk_read: 1 };
+      var banNoSig = false;   // 服务器还没升级（函数不认 p_ts/p_sig）时的兼容开关：自动退回不带签名的调用
+      var sigKeyCache = null;
+
+      function hmacHex(msg) {
+        if (!(window.crypto && crypto.subtle && crypto.subtle.importKey)) return Promise.resolve('');
+        var enc = new TextEncoder();
+        var ready = sigKeyCache
+          ? Promise.resolve(sigKeyCache)
+          : crypto.subtle.importKey('raw', enc.encode(appSecret()), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign'])
+              .then(function (k) { sigKeyCache = k; return k; });
+        return ready.then(function (k) {
+          return crypto.subtle.sign('HMAC', k, enc.encode(msg));
+        }).then(function (buf) {
+          var a = new Uint8Array(buf), out = '';
+          for (var i = 0; i < a.length; i++) out += ('0' + a[i].toString(16)).slice(-2);
+          return out;
+        }).catch(function () { return ''; });
+      }
+
       // 黑名单/风险值：多次违规累计，拉满后一点点小动作就直接封
       var RISK_KEY = 'cab_risk_v1';
       var BLACKLIST_AT = 70;     // ≥70 黑名单：零容忍
@@ -2749,23 +2774,48 @@
       }
 
       function banRpc(name, body) {
-        var ctrl = ('AbortController' in window) ? new AbortController() : null;
-        var t = ctrl ? setTimeout(function () { ctrl.abort(); }, 15000) : null;   // 手机弱网下 6 秒太短，容易白白失败
-        return fetch(BAN_API + name, {
-          method: 'POST',
-          cache: 'no-store',
-          headers: {
-            'Content-Type': 'application/json',
-            'apikey': BAN_PUBKEY,
-            'Authorization': 'Bearer ' + BAN_PUBKEY
-          },
-          body: JSON.stringify(body || {}),
-          signal: ctrl ? ctrl.signal : undefined
-        }).then(function (r) {
-          if (t) clearTimeout(t);
-          if (!r.ok) throw new Error('rpc ' + r.status);
-          return r.json();
-        }).catch(function (e) { if (t) clearTimeout(t); throw e; });
+        var payload = {}, k;
+        body = body || {};
+        for (k in body) if (Object.prototype.hasOwnProperty.call(body, k)) payload[k] = body[k];
+
+        // 带签名的接口：附上时间戳 + HMAC，服务器验签不过直接拒（挡住改包/伪造调用）
+        var sigStep = Promise.resolve('');
+        if (SIGNED_RPC[name] && !banNoSig) {
+          var fp = deviceFP();
+          var ts = Date.now();
+          payload.p_ts = ts;
+          sigStep = hmacHex(name + '|' + fp + '|' + ts).then(function (sig) {
+            if (sig) payload.p_sig = sig;
+            return sig;
+          });
+        }
+
+        return sigStep.then(function () {
+          var ctrl = ('AbortController' in window) ? new AbortController() : null;
+          var t = ctrl ? setTimeout(function () { ctrl.abort(); }, 15000) : null;   // 手机弱网下 6 秒太短，容易白白失败
+          return fetch(BAN_API + name, {
+            method: 'POST',
+            cache: 'no-store',
+            headers: {
+              'Content-Type': 'application/json',
+              'apikey': BAN_PUBKEY,
+              'Authorization': 'Bearer ' + BAN_PUBKEY
+            },
+            body: JSON.stringify(payload),
+            signal: ctrl ? ctrl.signal : undefined
+          }).then(function (r) {
+            if (t) clearTimeout(t);
+            if (!r.ok) throw new Error('rpc ' + r.status);
+            return r.json();
+          }).catch(function (e) {
+            if (t) clearTimeout(t);
+            if (SIGNED_RPC[name] && !banNoSig) {   // 旧服务器：去掉签名重试一次，不能让封禁写不进去
+              banNoSig = true;
+              return banRpc(name, body);
+            }
+            throw e;
+          });
+        });
       }
 
       // ===== 本地封禁标记：localStorage + sessionStorage + Cookie 三重落地 =====
@@ -2790,20 +2840,80 @@
         try { document.cookie = BAN_COOKIE + '=;path=/;max-age=0;SameSite=Lax'; } catch (e) {}
       }
 
+      // ===== 本地封禁标记：加密 + 校验位 =====
+      // 说明：标记里只有封禁代码，加密目的是防止随手改/清后伪造"未封禁"状态；
+      // 真正的判定在服务器，本地标记被改坏会直接判"篡改"并按作弊封禁。
+      var MARK_PREFIX = 'enc1';
+      var tamperReported = false;
+
+      function sealText(txt) {
+        var key = appSecret() + '|' + deviceFP();
+        var out = '';
+        for (var i = 0; i < txt.length; i++) out += String.fromCharCode(txt.charCodeAt(i) ^ key.charCodeAt(i % key.length));
+        var b = '';
+        try { b = btoa(unescape(encodeURIComponent(out))); } catch (e) { b = ''; }
+        return MARK_PREFIX + '.' + b + '.' + hashStr(key + '#' + txt).slice(0, 10);
+      }
+
+      function unsealText(s) {
+        if (!s || s.indexOf(MARK_PREFIX + '.') !== 0) return null;
+        var parts = s.split('.');
+        if (parts.length < 3) return null;
+        var raw = '';
+        try { raw = decodeURIComponent(escape(atob(parts[1]))); } catch (e) { return null; }
+        var key = appSecret() + '|' + deviceFP();
+        var txt = '';
+        for (var i = 0; i < raw.length; i++) txt += String.fromCharCode(raw.charCodeAt(i) ^ key.charCodeAt(i % key.length));
+        if (hashStr(key + '#' + txt).slice(0, 10) !== parts[2]) return null;   // 校验位不对 = 被改过
+        return txt;
+      }
+
+      function banTampered() {
+        if (tamperReported) return;
+        tamperReported = true;
+        gate('检测到本地封禁标记被篡改（有人试图手动解除封锁）');
+      }
+
       function readLocalBan() {
-        var v = null;
-        try { v = JSON.parse(localStorage.getItem(BAN_KEY) || 'null'); } catch (e) { v = null; }
-        if (v && v.code) return v;
+        var raw = null;
+        try { raw = localStorage.getItem(BAN_KEY); } catch (e) { raw = null; }
+
+        if (raw) {
+          var o = null, txt;
+          if (raw.indexOf(MARK_PREFIX + '.') === 0) {
+            txt = unsealText(raw);
+            if (txt) { try { o = JSON.parse(txt); } catch (e) { o = null; } }
+            else { banTampered(); return null; }              // 密文被改坏 → 判篡改
+          } else {
+            try { o = JSON.parse(raw); } catch (e) { o = null; }   // 旧版明文：先按原样认，再升级成密文
+            if (o && o.code) saveLocalBan(o.code);
+            else if (!o) { banTampered(); return null; }            // 旧版格式也被改乱 → 判篡改
+          }
+          if (o && o.code) return o;
+        }
+
         var c = banCookieGet();
-        if (c) return { code: c, at: Date.now() };
+        if (c) {
+          if (c.indexOf(MARK_PREFIX + '.') === 0) {
+            var t2 = unsealText(c);
+            if (t2) { try { var p = JSON.parse(t2); if (p && p.code) return p; } catch (e) {} }
+            else { banTampered(); return null; }
+          } else if (/^[A-Z0-9]{5}$/.test(c)) {              // 旧版 5 位明文代码
+            saveLocalBan(c);
+            return { code: c, at: Date.now() };
+          } else {
+            banTampered(); return null;
+          }
+        }
         return null;
       }
 
       function saveLocalBan(code) {
         if (!code) return;
-        try { localStorage.setItem(BAN_KEY, JSON.stringify({ code: code, at: Date.now() })); } catch (e) {}
-        try { sessionStorage.setItem(BAN_KEY, JSON.stringify({ code: code, at: Date.now() })); } catch (e) {}
-        banCookieSet(code);
+        var sealed = sealText(JSON.stringify({ code: code, at: Date.now() }));
+        try { localStorage.setItem(BAN_KEY, sealed); } catch (e) {}
+        try { sessionStorage.setItem(BAN_KEY, sealed); } catch (e) {}
+        banCookieSet(sealed);
       }
 
       function clearLocalBan() {
