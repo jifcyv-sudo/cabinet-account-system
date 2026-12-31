@@ -2768,10 +2768,10 @@
 
       // ===== 封禁记录写入进度条 =====
       // 规则：0–100% 期间无论刷新还是重进，都要停在封禁页等待；
-      // 20 秒还没到 100% 视为写入失败（判死机），此时刷新一次即可恢复正常使用。
+      // 60 秒还没到 100% 视为写入失败（判死机），此时刷新一次即可恢复正常使用。
       var SYNC_KEY = 'cab_ban_sync_v1';
       var STALL_KEY = 'cab_ban_stall_v1';
-      var SYNC_WINDOW = 20000;
+      var SYNC_WINDOW = 60000;
       var syncTimer = null, syncStart = 0, syncCode = '', syncDone = false;
 
       function syncRead(k) {
@@ -2830,7 +2830,7 @@
         if (syncTimer) { clearInterval(syncTimer); syncTimer = null; }
         var fill = el('riskBarFill'), txt = el('riskProgressText');
         if (fill) { fill.style.width = '100%'; fill.className = 'stalled'; }
-        if (txt) txt.textContent = '写入超时（20 秒未完成），已判定为死机，刷新一次即可恢复正常使用。';
+        if (txt) txt.textContent = '写入超时（60 秒未完成），已判定为死机，刷新一次即可恢复正常使用。';
         syncWrite(STALL_KEY, { code: syncCode, at: Date.now() });
         syncWrite(SYNC_KEY, null);
         setSyncState('封禁记录：写入失败');
