@@ -1724,7 +1724,7 @@
           setVerifyHint(result.type, result.text);
           updateQueryButton();
           // 只有"出错"（卡密无效/已被使用等）才计入异常次数，正常输错 10 次以内不受影响
-          if (result.type === 'error' && typeof window.__riskVerifyFail === 'function') window.__riskVerifyFail();
+          if (result.type === 'error' && typeof window.__riskVerifyFail === 'function') window.__riskVerifyFail(key);
         }).catch(function (err) {
           if (seq !== autoVerifySeq || keyInput.value.trim() !== key) return;
           console.error('卡密自动校验失败', err);
@@ -2433,8 +2433,8 @@
           if (res.limited) { vfMiss = 0; return; }        // 接口被限流，不算异常
           if (!res.ip) {
             vfMiss++;
-            if (vfMiss >= 2 && navigator.onLine !== false) {
-              return gate('卡密校验期间检测接口连续无法访问，疑似流量被代理或抓包工具截获');
+            if (vfMiss >= 4 && navigator.onLine !== false) {
+              return gate('卡密校验期间检测接口连续 4 轮无法访问，疑似流量被代理或抓包工具截获');
             }
             return;
           }
@@ -2498,28 +2498,8 @@
           if (body.indexOf(CANARY) !== 0 || body.length > 8) {
             return gate('页面探测文件被中间人改写（返回内容异常），说明流量正在被代理或抓包工具解密改写');
           }
-          // 首字节低于 3ms 且建连耗时也为 0/极低：本地终结（回环代理）特征
-          try {
-            var abs = url;
-            try { abs = new URL(url, location.href).href; } catch (e2) {}
-            var list = performance.getEntriesByName(abs, 'resource');
-            var e = list.length ? list[list.length - 1] : null;
-            if (e && e.responseStart > 0 && e.requestStart > 0) {
-              var ttfb = e.responseStart - e.requestStart;
-              if (ttfb >= 0 && ttfb < 2 && e.duration < 4) {
-                capFast++;
-                if (capFast >= 2) {
-                  return gate('探测请求在本地被瞬时应答（首字节 ' + Math.round(ttfb) + 'ms），疑似流量终止于本机代理');
-                }
-              } else {
-                capFast = 0;
-              }
-            }
-          } catch (err) {}
         }).catch(function () { capBusy = false; });
       }
-
-      var capFast = 0;
 
       function capLoop() {
         capTimer = null;
@@ -2528,17 +2508,24 @@
         capTimer = setTimeout(capLoop, CAP_PERIOD);
       }
 
-      // 卡密校验"出错"次数：允许正常输错，出错累计到 10 次以上才判定异常（脚本暴力试卡 / 重放）
-      var VF_FAIL_WINDOW = 120000;   // 2 分钟窗口
-      var VF_FAIL_LIMIT = 10;        // 出错 10 次以上才拦
-      var vfFailStamps = [];
-      window.__riskVerifyFail = function () {
+      // 暴力试卡判定：只看"不同的卡密"数量，同一把钥匙反复输错（手抖、粘贴错）不累计
+      var VF_FAIL_WINDOW = 180000;   // 3 分钟窗口
+      var VF_FAIL_LIMIT = 10;        // 3 分钟内试过 10 个以上不同的无效卡密才拦
+      var vfFailMap = {};
+      window.__riskVerifyFail = function (key) {
         if (blocked) return;
         var now = Date.now();
-        vfFailStamps.push(now);
-        while (vfFailStamps.length && now - vfFailStamps[0] > VF_FAIL_WINDOW) vfFailStamps.shift();
-        if (vfFailStamps.length > VF_FAIL_LIMIT) {
-          gate('2 分钟内卡密校验连续出错 ' + vfFailStamps.length + ' 次，远超正常手工输入，疑似脚本暴力试卡或抓包重放');
+        var k = String(key == null ? '' : key).trim().toUpperCase();
+        if (!k) return;
+        vfFailMap[k] = now;                     // 同一把钥匙重复出错只更新一次时间
+        var n = 0;
+        for (var kk in vfFailMap) {
+          if (!Object.prototype.hasOwnProperty.call(vfFailMap, kk)) continue;
+          if (now - vfFailMap[kk] > VF_FAIL_WINDOW) { delete vfFailMap[kk]; continue; }
+          n++;
+        }
+        if (n > VF_FAIL_LIMIT) {
+          gate('3 分钟内试过 ' + n + ' 个不同的无效卡密，疑似脚本暴力试卡或抓包重放');
         }
       };
 
