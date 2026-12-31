@@ -2065,7 +2065,11 @@
         } catch (e) {}
       }
 
+      var lockedOnce = false;   // 加锁只做一次：每 1.5 秒重跑会把申诉框的键盘顶下去
+
       function lockEverything(g) {
+        if (lockedOnce) return;
+        lockedOnce = true;
         document.documentElement.style.overflow = 'hidden';
         document.body.style.overflow = 'hidden';
         document.body.style.position = 'fixed';
@@ -2111,7 +2115,12 @@
         }, true);
 
         try { window.scrollTo(0, 0); } catch (e) {}
-        try { if (document.activeElement) document.activeElement.blur(); } catch (e) {}
+
+        // 申诉输入框正在打字时不许抢焦点（否则键盘会被顶下去）
+        var act = document.activeElement;
+        var sheet = el('appealSheet');
+        if (act && sheet && !sheet.hidden && sheet.contains(act)) return;
+        try { if (act) act.blur(); } catch (e) {}
       }
 
       function gate(reason, ip) {
@@ -2714,6 +2723,15 @@
 
       // 永久封禁页：不管网络是否正常都只显示这一页
       function showBanPage(code) {
+        // 已经停在这一页：只更新封禁代码，其余一律不动
+        // （以前每 1.5 秒重跑一次这段，会把申诉框 blur 掉，键盘一直自动收回）
+        var gateEl = el('riskGate');
+        if (banned && gateEl && gateEl.hidden === false) {
+          if (code && el('riskFoot')) el('riskFoot').textContent = '封禁代码：' + code;
+          if (code) appealCode = code;
+          return;
+        }
+
         banned = true;
         blocked = true;
         window.__riskBlocked = true;
@@ -2752,7 +2770,11 @@
           if (d && d.banned === true) {             // 服务器有封禁记录：无条件拦
             var c = d.code || code || '未知';
             saveLocalBan(c);
-            showBanPage(c);
+            if (!banned) {
+              showBanPage(c);                       // 只有第一次进封禁页才全量渲染
+            } else if (el('riskFoot')) {
+              el('riskFoot').textContent = '封禁代码：' + c;   // 之后只同步代码，不动输入框
+            }
             if (done) done('banned');
             return;
           }
@@ -2765,11 +2787,11 @@
           // 服务器不认识这个代码（当初没写进库 / 记录被删）：保持拦截，同时补报
           if (code) {
             pushBan(code, 'sync');
-            showBanPage(code);
+            if (!banned) showBanPage(code);
           }
           if (done) done('unknown');
         }).catch(function () {
-          if (code) showBanPage(code);              // 请求失败也绝不放行
+          if (code && !banned) showBanPage(code);   // 请求失败也绝不放行（已封禁就不重渲染）
           if (done) done('error');
         });
       }
