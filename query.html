@@ -2197,6 +2197,7 @@
         markSuspect(ip || firstIP);   // 本次被拦的网络不当作下次的可信基线
 
         var code = registerBan(reason);   // 生成并上报 5 位封禁代码，永久封禁设备
+        startSyncProgress(code);          // 命中即自动开始写入进度，不需要刷新才激活
 
         var g = el('riskGate');
         var desc = el('riskDesc');
@@ -2782,6 +2783,9 @@
 
       function startSyncProgress(code) {
         if (!code) return;
+        if (syncCode && syncCode !== code && syncTimer) {   // 换设备/换代码：重新计时
+          clearInterval(syncTimer); syncTimer = null;
+        }
         syncCode = code;
         var rec = syncRead(SYNC_KEY);
         if (rec && rec.code === code && typeof rec.at === 'number' && Date.now() - rec.at < 3600000) {
@@ -2915,6 +2919,7 @@
         if (banned && gateEl && gateEl.hidden === false) {
           if (code && el('riskFoot')) el('riskFoot').textContent = '封禁代码：' + code;
           if (code) appealCode = code;
+          if (!syncTimer && !syncDone) startSyncProgress(code);   // 进度条没在跑就补启动
           return;
         }
 
