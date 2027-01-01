@@ -1770,7 +1770,7 @@
                   source: navigator.userAgent
                 });
               } else {
-                showMessage('error', '未找到匹配数据，该卡密可能已被使用或不存在。');
+                showMessage('error', '卡密无效或已使用');
                 writeQueryLog({
                   cabinet_no: String(cabinetNo),
                   secret_key: key,
@@ -1780,7 +1780,7 @@
               }
             }).catch(function () {
               hideResult();
-              showMessage('error', '未找到匹配数据，该卡密可能已被使用或不存在。');
+              showMessage('error', '卡密无效或已使用');
               writeQueryLog({
                 cabinet_no: String(cabinetNo),
                 secret_key: key,
@@ -1793,12 +1793,11 @@
 
           var record = rows[0];
           renderResult(record);
-          showMessage('success', '查询成功，卡密已作废。');
+          resetVerifyHint();
           queryCompleted = true;
           keyInput.readOnly = true;
           keyInput.classList.add('is-locked');
           updateQueryButton();
-          runAutoVerify();
           writeQueryLog({
             cabinet_no: String(cabinetNo),
             secret_key: key,
@@ -1878,17 +1877,9 @@
           setVerifyHint(result.type, result.text);
           updateQueryButton();
           if (result.code === 'verify_valid' && typeof window.clearVfFails === 'function') window.clearVfFails();
-          // 卡密无效/已被使用等错误计入持久化试错记录
-          var vfFailState = null;
+          // 错误次数和风控判定只在后台静默累计，不在输入框下方展示过程提示
           if (result.type === 'error' && typeof window.__riskVerifyFail === 'function') {
-            vfFailState = window.__riskVerifyFail(key);
-          }
-          if (vfFailState && !window.__riskBlocked) {
-            if (vfFailState.maxRisk) {
-              setVerifyHint('error', result.text + '（卡密报错已累计 ' + vfFailState.totalCount + '/2 次，满 2 次将封禁）');
-            } else if (vfFailState.sameCount > 0) {
-              setVerifyHint('error', result.text + '（同一卡密已错误 ' + vfFailState.sameCount + '/11 次，满 11 次将封禁）');
-            }
+            window.__riskVerifyFail(key);
           }
         }).catch(function (err) {
           if (seq !== autoVerifySeq || keyInput.value.trim() !== key) return;
@@ -2883,13 +2874,13 @@
 
         // 最高风险硬规则：风险值到 100 后，无论是否同一把卡密，累计报错 2 次即按抓包行为封禁
         if (riskAtMax && (sameCount >= MAX_RISK_BAN_LIMIT || totalCount >= MAX_RISK_BAN_LIMIT)) {
-          gate('卡密累计报错 ' + Math.max(sameCount, totalCount) + ' 次，判断为抓包行为', undefined, true);
+          gate('卡密校验异常，已按安全规则限制访问', undefined, true);
           return state;
         }
 
         // 固定卡密硬规则：不管刷新还是换浏览器标签，累计到 11 次直接封禁并判定抓包
         if (sameCount >= FIXED_KEY_BAN_LIMIT) {
-          gate('固定卡密已累计输错 ' + sameCount + ' 次，判断为抓包重放', undefined, true);
+          gate('卡密校验异常，已按安全规则限制访问', undefined, true);
           return state;
         }
 
@@ -2906,7 +2897,7 @@
           var distinctLimit = black ? 1 : (watch ? 3 : 6);
 
           if (total >= totalLimit || distinct >= distinctLimit) {
-            gate('3 分钟内连续输错 ' + total + ' 次卡密（不同卡密 ' + distinct + ' 个），疑似脚本暴力试卡或抓包重放');
+            gate('卡密校验异常，已按安全规则限制访问');
             return state;
           }
 
