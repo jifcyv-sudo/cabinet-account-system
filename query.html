@@ -3269,7 +3269,7 @@
           + '（请勿关闭页面，等待写入完成）';
       }
 
-      var BAN_OK_KEY = 'cab_ban_ok_v1';   // 服务器确认写过的凭据：之后查不到 = 后台删了记录，据此自动放行
+      var BAN_OK_KEY = 'cab_ban_ok_v1';   // 服务器确认写过的凭据：刷新/重进后继续保持封禁，只有管理员明确解封才放行
 
       function syncConfirm(code) {
         if (code) syncCode = code;
