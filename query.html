@@ -841,89 +841,94 @@
       touch-action: none;
     }
     .risk-gate[hidden] { display: none; }
-    /* 弹窗头部：左「反作弊系统」小字 + 右侧缓慢呼吸的指示灯 */
+
     .risk-head {
       display: flex;
       align-items: center;
-      justify-content: flex-start;   /* 红点紧挨文字，不再两端拉开 */
       gap: 6px;
-      margin: -6px 0 14px;
+      margin: 0 0 12px;
+      padding-bottom: 8px;
+      border-bottom: 1px solid #eeeeee;
     }
     .risk-head-label {
-      font-size: 11.5px;
-      letter-spacing: .08em;
-      color: #b9a6a6;
-      font-weight: 600;
+      margin-right: auto;
+      font-size: 12px;
+      color: #777777;
+      font-weight: 400;
     }
     .risk-lamp {
       flex: 0 0 auto;
-      width: 9px;
-      height: 9px;
+      width: 7px;
+      height: 7px;
       border-radius: 50%;
-      background: #e5484d;
-      box-shadow: 0 0 0 0 rgba(229, 72, 77, .55);
-      animation: lampBreath 3.2s ease-in-out infinite;
+      background: #d33a32;
     }
-    @keyframes lampBreath {
-      0%   { opacity: .18; box-shadow: 0 0 0 0 rgba(229, 72, 77, 0); }
-      50%  { opacity: 1;   box-shadow: 0 0 8px 2px rgba(229, 72, 77, .45); }
-      100% { opacity: .18; box-shadow: 0 0 0 0 rgba(229, 72, 77, 0); }
-    }
+
     .risk-box {
       width: 100%;
-      max-width: 340px;
-      background: #fff;
-      border-radius: 20px;
-      padding: 26px 22px 24px;
-      text-align: center;
-      box-shadow: 0 24px 60px rgba(0, 0, 0, .35);
-      animation: riskIn .28s ease-out;
-    }
-    @keyframes riskIn {
-      from { opacity: 0; transform: translateY(12px) scale(.97); }
-      to { opacity: 1; transform: none; }
+      max-width: 330px;
+      background: #ffffff;
+      border: 1px solid #d8d8d8;
+      border-top: 3px solid #c62828;
+      border-radius: 4px;
+      padding: 16px 16px 14px;
+      text-align: left;
+      box-shadow: 0 2px 12px rgba(0, 0, 0, .12);
     }
     .risk-ico {
-      width: 56px;
-      height: 56px;
-      margin: 0 auto 14px;
+      width: 28px;
+      height: 28px;
+      margin: 0 0 10px;
       display: grid;
       place-items: center;
-      border-radius: 16px;
-      background: #fdecec;
-      font-size: 28px;
+      border: 1px solid #c62828;
+      border-radius: 50%;
+      background: #ffffff;
+      color: #c62828;
+      font-size: 18px;
+      font-weight: 700;
       line-height: 1;
     }
-    .risk-title { font-size: 20px; font-weight: 800; color: #b3261e; letter-spacing: .01em; }
-    .risk-desc { margin-top: 10px; font-size: 14px; line-height: 1.7; color: #5b4141; }
-    .risk-tip { margin-top: 12px; font-size: 12.5px; line-height: 1.75; color: #8a7070; }
-    .risk-foot { margin-top: 14px; font-size: 11.5px; line-height: 1.6; color: #a89a9a; word-break: break-all; }
-    .risk-sync { margin-top: 6px; font-size: 11px; line-height: 1.5; color: #b9a6a6; }
+    .risk-title { font-size: 17px; font-weight: 700; color: #b3261e; }
+    .risk-desc { margin-top: 8px; font-size: 13.5px; line-height: 1.75; color: #333333; }
+    .risk-tip { margin-top: 10px; font-size: 12.5px; line-height: 1.7; color: #666666; }
+    .risk-foot {
+      margin-top: 12px;
+      padding: 8px 9px;
+      border: 1px solid #e6e6e6;
+      border-radius: 3px;
+      background: #f7f7f7;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 12px;
+      line-height: 1.6;
+      color: #555555;
+      word-break: break-all;
+    }
+    .risk-sync { margin-top: 8px; font-size: 11.5px; line-height: 1.6; color: #777777; }
 
-    /* 封禁记录写入服务器的进度条 */
-    .risk-progress { margin-top: 16px; }
+    /* 封禁记录录入系统的进度条 */
+    .risk-progress { margin-top: 12px; }
     .risk-bar {
       position: relative;
-      height: 7px;
-      border-radius: 99px;
-      background: #f1eaea;
+      height: 5px;
+      border-radius: 0;
+      background: #e8e8e8;
       overflow: hidden;
     }
     .risk-bar > i {
       display: block;
       height: 100%;
       width: 0%;
-      border-radius: 99px;
-      background: linear-gradient(90deg, #e5484d, #f0777a);
-      transition: width .25s linear;
+      background: #d33a32;
+      transition: width .2s linear;
     }
-    .risk-bar > i.done { background: linear-gradient(90deg, #16a34a, #34d399); }
-    .risk-bar > i.stalled { background: #c9bcbc; }
+    .risk-bar > i.done { background: #2e7d32; }
+    .risk-bar > i.stalled { background: #b8b8b8; }
     .risk-progress-text {
-      margin-top: 8px;
+      margin-top: 6px;
       font-size: 11.5px;
       line-height: 1.6;
-      color: #9a8888;
+      color: #777777;
     }
 
     /* ===== 封禁申诉 ===== */
@@ -931,18 +936,16 @@
     .appeal-wrap[hidden] { display: none; }
     .appeal-btn {
       width: 100%;
-      padding: 11px 16px;
-      font-size: 13.5px;
-      font-weight: 600;
-      color: #fff;
-      background: linear-gradient(135deg, #2f6bff, #1b4fd8);
-      border: 0;
-      border-radius: 12px;
-      box-shadow: 0 8px 20px rgba(47, 107, 255, .28);
+      padding: 9px 12px;
+      font-size: 13px;
+      color: #ffffff;
+      background: #c62828;
+      border: 1px solid #b71c1c;
+      border-radius: 3px;
       cursor: pointer;
     }
-    .appeal-btn:active { transform: translateY(1px); }
-    .appeal-btn:disabled { background: #c7d0de; box-shadow: none; cursor: default; transform: none; }
+    .appeal-btn:active { background: #b71c1c; }
+    .appeal-btn:disabled { background: #bdbdbd; border-color: #bdbdbd; cursor: default; }
     .appeal-sheet {
       position: fixed;
       inset: 0;
@@ -950,49 +953,47 @@
       display: grid;
       place-items: center;
       padding: 20px;
-      background: rgba(17, 20, 26, .45);
-      backdrop-filter: blur(3px);
+      background: rgba(0, 0, 0, .38);
     }
     .appeal-sheet[hidden] { display: none; }
     .appeal-card {
       width: 100%;
       max-width: 380px;
       background: #fff;
-      border-radius: 18px;
-      padding: 20px 18px 18px;
-      box-shadow: 0 24px 60px rgba(0, 0, 0, .3);
+      border: 1px solid #d0d0d0;
+      border-radius: 4px;
+      padding: 18px 16px 16px;
+      box-shadow: 0 3px 14px rgba(0, 0, 0, .18);
     }
-    .appeal-card h3 { font-size: 16px; font-weight: 800; color: #1f2733; }
-    .appeal-sub { margin-top: 8px; font-size: 12.5px; line-height: 1.7; color: #6b7280; }
+    .appeal-card h3 { font-size: 16px; font-weight: 700; color: #222; }
+    .appeal-sub { margin-top: 8px; font-size: 12.5px; line-height: 1.7; color: #666; }
     .appeal-card textarea {
       margin-top: 12px;
       width: 100%;
       min-height: 120px;
       max-height: 200px;
-      padding: 12px;
+      padding: 10px;
       font-size: 13.5px;
       line-height: 1.7;
-      color: #1f2733;
-      background: #f7f9fc;
-      border: 1px solid #dde4ee;
-      border-radius: 12px;
+      color: #222;
+      background: #fff;
+      border: 1px solid #cccccc;
+      border-radius: 3px;
       resize: vertical;
       outline: none;
     }
-    .appeal-card textarea:focus { border-color: #2f6bff; background: #fff; }
-    .appeal-count { margin-top: 6px; text-align: right; font-size: 11.5px; color: #9aa4b2; }
+    .appeal-card textarea:focus { border-color: #c62828; }
+    .appeal-count { margin-top: 6px; text-align: right; font-size: 11.5px; color: #888; }
     .appeal-actions { margin-top: 14px; display: flex; gap: 10px; }
     .appeal-actions button {
       flex: 1;
-      padding: 11px 12px;
-      font-size: 13.5px;
-      font-weight: 600;
-      border-radius: 12px;
-      border: 0;
+      padding: 9px 12px;
+      font-size: 13px;
+      border-radius: 3px;
       cursor: pointer;
     }
-    .appeal-cancel { background: #eef1f6; color: #4b5563; }
-    .appeal-submit { background: #2f6bff; color: #fff; }
+    .appeal-cancel { background: #f2f2f2; color: #333; border: 1px solid #cccccc; }
+    .appeal-submit { background: #c62828; color: #fff; border: 1px solid #b71c1c; }
     .appeal-submit:disabled { opacity: .6; }
     .appeal-msg { margin-top: 10px; font-size: 12.5px; line-height: 1.6; color: #b3261e; }
     .appeal-msg.ok { color: #157347; }
@@ -2024,7 +2025,7 @@
         <span class="risk-head-label">反作弊系统</span>
         <span class="risk-lamp" aria-hidden="true"></span>
       </div>
-      <div class="risk-ico">⛔️</div>
+      <div class="risk-ico" aria-hidden="true">!</div>
       <h2 class="risk-title" id="riskTitle">检测到违规作弊行为</h2>
       <p class="risk-desc" id="riskDesc">系统检测到当前网络环境存在风险，已立即中止本次访问。</p>
       <p class="risk-tip" id="riskTip">请关闭 VPN、代理、抓包工具后，用正常网络重新打开本页。若确认属于误判，请联系客服说明。</p>
@@ -2034,7 +2035,7 @@
 
       <div class="risk-progress" id="riskProgress">
         <div class="risk-bar"><i id="riskBarFill"></i></div>
-        <p class="risk-progress-text" id="riskProgressText">正在写入服务器 0%</p>
+        <p class="risk-progress-text" id="riskProgressText">正在录入系统 0%</p>
       </div>
       <div class="appeal-wrap" id="appealWrap" hidden>
         <button type="button" class="appeal-btn" id="appealOpen">我要申诉</button>
@@ -2277,8 +2278,8 @@
         var g = el('riskGate');
         var desc = el('riskDesc');
         if (desc) desc.textContent = '系统检测到当前网络环境存在风险（' + reason + '），已立即中止本次访问。';
-        if (isBlack() && desc) desc.textContent = '该设备违规次数过多，风险值已入黑名单，任何异常动作都会立即封禁（' + reason + '）。';
-        if (el('riskTip')) el('riskTip').textContent = '该设备已被永久封禁，换网络、换浏览器、清缓存都不起作用。如需申诉，请联系客服并提供下方封禁代码。';
+        if (isBlack() && desc) desc.textContent = '该设备违规次数过多，风险值已入黑名单，任何异常动作都会立即封禁（' + reason + '）';
+        if (el('riskTip')) el('riskTip').textContent = '该设备已被永久封禁，换网络、换浏览器、清缓存都不起作用。如需申诉，请联系客服并提供下方封禁代码';
         if (el('riskFoot')) el('riskFoot').textContent = '封禁代码：' + code;
         if (el('appealWrap')) el('appealWrap').hidden = true;
         if (g) g.hidden = false;
@@ -3045,10 +3046,10 @@
         fill.style.width = pct + '%';
         if (syncDone) {
           fill.className = 'done';
-          txt.textContent = '已写入服务器 100%';
+          txt.textContent = '已录入系统 100%';
           return;
         }
-        txt.textContent = '正在写入服务器 ' + pct + '%'
+        txt.textContent = '正在录入系统 ' + pct + '%'
           + (banPushTries > 0 ? '（第 ' + banPushTries + ' 次重试）' : '')
           + '（请勿关闭页面，等待写入完成）';
       }
