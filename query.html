@@ -2795,7 +2795,7 @@
         capTimer = setTimeout(capLoop, CAP_PERIOD);
       }
 
-      // 暴力试卡判定：3 分钟窗口持久化，刷新页面也不清零；同一把钥匙短时间重复请求只记一次
+      // 暴力试卡判定：3 分钟窗口记录多卡密尝试，固定卡密累计次数单独持久化
       var VF_FAIL_WINDOW = 180000;   // 3 分钟窗口
       var VF_FAIL_KEY = 'cab_vf_fail_v1';
       var VF_KEY_COUNT_KEY = 'cab_vf_key_count_v1';
