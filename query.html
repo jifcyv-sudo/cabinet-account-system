@@ -1885,7 +1885,7 @@
           }
           if (vfFailState && !window.__riskBlocked) {
             if (vfFailState.maxRisk) {
-              setVerifyHint('error', result.text + '（风险值已满，卡密报错已累计 ' + vfFailState.totalCount + '/2 次，满 2 次将封禁）');
+              setVerifyHint('error', result.text + '（卡密报错已累计 ' + vfFailState.totalCount + '/2 次，满 2 次将封禁）');
             } else if (vfFailState.sameCount > 0) {
               setVerifyHint('error', result.text + '（同一卡密已错误 ' + vfFailState.sameCount + '/11 次，满 11 次将封禁）');
             }
@@ -2139,7 +2139,7 @@
       <p class="risk-tip" id="riskTip">请关闭 VPN、代理、抓包工具后，用正常网络重新打开本页。若确认属于误判，请联系客服说明。</p>
       <p class="risk-foot" id="riskFoot"></p>
       <p class="risk-sync" id="riskSync"></p>
-      <p class="risk-sync" id="riskScore" hidden></p>
+      <p class="risk-sync" id="riskIp" hidden></p>
 
       <div class="risk-progress" id="riskProgress">
         <div class="risk-bar"><i id="riskBarFill"></i></div>
@@ -2411,7 +2411,7 @@
         var g = el('riskGate');
         var desc = el('riskDesc');
         if (desc) desc.textContent = '系统检测到当前网络环境存在风险（' + reason + '），已立即中止本次访问。';
-        if (isBlack() && desc) desc.textContent = '该设备违规次数过多，风险值已入黑名单，任何异常动作都会立即封禁（' + reason + '）';
+        if (isBlack() && desc) desc.textContent = '该设备违规次数过多，已进入黑名单，任何异常动作都会立即封禁（' + reason + '）';
         if (el('riskTip')) el('riskTip').textContent = '该设备已被永久封禁，换网络、换浏览器、清缓存都不起作用。如需申诉，请联系客服并提供下方封禁代码';
         if (el('riskFoot')) el('riskFoot').textContent = '封禁代码：' + code;
         if (el('appealWrap')) el('appealWrap').hidden = true;
@@ -2883,7 +2883,7 @@
 
         // 最高风险硬规则：风险值到 100 后，无论是否同一把卡密，累计报错 2 次即按抓包行为封禁
         if (riskAtMax && (sameCount >= MAX_RISK_BAN_LIMIT || totalCount >= MAX_RISK_BAN_LIMIT)) {
-          gate('设备风险值已达 100，卡密累计报错 ' + Math.max(sameCount, totalCount) + ' 次，判断为抓包行为', undefined, true);
+          gate('卡密累计报错 ' + Math.max(sameCount, totalCount) + ' 次，判断为抓包行为', undefined, true);
           return state;
         }
 
@@ -3161,12 +3161,12 @@
       function riskSave(risk) {
         var r = Math.max(0, Math.min(100, Math.round(risk || 0)));
         try { localStorage.setItem(RISK_KEY, JSON.stringify({ risk: r, at: Date.now() })); } catch (e) {}
-        paintRisk(r);
+        paintIp(r);
         return r;
       }
 
-      function paintRisk(r) {
-        var n = el('riskScore');
+      function paintIp() {
+        var n = el('riskIp');
         if (!n) return;
         var ipNow = currentIP();
         if (ipNow) {
@@ -3203,9 +3203,9 @@
         // 先在本地累计，弱网或服务器返回异常时黑名单也不会失效
         var nextRisk = Math.min(100, riskRead().risk + 7);
         riskSave(nextRisk);
-        paintRisk(nextRisk);
+        paintIp(nextRisk);
         if (nextRisk >= BLACKLIST_AT) {
-          gate('设备风险值已满（多次违规累计，已进入黑名单）');
+          gate('多次违规累计，已进入黑名单');
           return;
         }
 
@@ -3218,7 +3218,7 @@
           if (!d || d.error) return;
           var r = applyRisk(d);
           if (d.blacklist === true || (r !== null && r >= BLACKLIST_AT)) {
-            gate('设备风险值已满（多次违规累计，已进入黑名单）');
+            gate('多次违规累计，已进入黑名单');
           }
         }).catch(function () { riskHitBusy = false; });
       }
@@ -3457,7 +3457,7 @@
         if (btn) btn.disabled = true;
 
         if (g) g.hidden = false;
-        paintRisk(riskRead().risk);
+        paintIp(riskRead().risk);
         startSyncProgress(code);
         lockEverything(g);
         bootHide();
@@ -3846,7 +3846,7 @@
         if (ip) {
           firstIP = ip;
           if (!keepPending) writeSig(ip, false); else pendingIP = ip;
-          paintRisk(riskRead().risk);      // 拿到出口 IP 后把 IP 也补到封禁页的风险行上
+          paintIp(riskRead().risk);      // 拿到出口 IP 后把 IP 也补到封禁页的风险行上
         }
         restart();
         tick();
