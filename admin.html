@@ -607,24 +607,13 @@ tbody tr:hover td{background:rgba(124,108,255,.065);}
 .modal-head h3{color:#fff!important;}
 .close-btn{background:#24233a!important;border:1px solid #3a365c!important;color:#cfcbf4!important;}
 .danger-note{background:rgba(255,107,122,.10)!important;border:1px solid rgba(255,107,122,.28)!important;color:#ff9aa5!important;}
-/* 登录弹窗保留原有绿底白卡样式，不使用深色覆盖 */
-.admin-loading{
-  background:
-    radial-gradient(620px 360px at 50% -10%, rgba(124,108,255,.24), transparent 64%),
-    #090912!important;
+/* 登录弹窗和加载页保留改版前的浅色样式，不使用深色覆盖 */
+.admin-loading-retry.btn-blue {
+  background: #2f6fed !important;
+  border-color: #255fc8 !important;
+  color: #fff !important;
+  box-shadow: none !important;
 }
-.admin-loading-card{background:linear-gradient(180deg,#1a1a2b,#12121f)!important;border:1px solid #302c4e!important;box-shadow:0 28px 90px rgba(0,0,0,.58)!important;}
-.admin-loading-card h2{color:#f8f6ff!important;}
-.admin-loading-card p{color:#9692b9!important;}
-.admin-spinner{border-color:#34304f!important;border-top-color:#8b7cff!important;}
-.admin-load-step{background:#11111d!important;border:1px solid #2b2845!important;color:#a9a5cc!important;}
-.admin-load-step .dot{background:#2c2946!important;color:#b8b4dd!important;}
-.admin-load-step.active{background:rgba(124,108,255,.14)!important;border-color:#5a50a0!important;color:#ddd9ff!important;}
-.admin-load-step.active .dot{background:#7c6cff!important;color:#fff!important;}
-.admin-load-step.done{background:rgba(69,227,140,.10)!important;border-color:rgba(69,227,140,.30)!important;color:#63e89d!important;}
-.admin-load-step.done .dot{background:#22c55e!important;color:#fff!important;}
-.admin-load-step.error{background:rgba(255,107,122,.10)!important;border-color:rgba(255,107,122,.30)!important;color:#ff9aa5!important;}
-.admin-load-step.error .dot{background:#ef4444!important;color:#fff!important;}
 @media (max-width:560px){
   .topbar{padding:9px 8px;gap:7px;}
   .topbar-left{gap:7px;}
