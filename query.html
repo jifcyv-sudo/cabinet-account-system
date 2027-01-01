@@ -1500,6 +1500,15 @@
         return verifyRemote(key);
       }
 
+      function dismissMobileKeyboard() {
+        try {
+          if (keyInput && typeof keyInput.blur === 'function') keyInput.blur();
+          if (document.activeElement && typeof document.activeElement.blur === 'function') {
+            document.activeElement.blur();
+          }
+        } catch (e) {}
+      }
+
       function handleQuery(event) {
         event.preventDefault();
 
@@ -1514,6 +1523,8 @@
           showMessage('error', '请输入卡密。');
           return;
         }
+
+        dismissMobileKeyboard();
 
         if (verifyState !== 'valid' || !verifiedCabinet) {
           if (verifyState === 'invalid') setVerifyHint('error', '卡密无效或已使用');
@@ -1536,6 +1547,8 @@
           showMessage('error', '请输入卡密。');
           return;
         }
+
+        dismissMobileKeyboard();
 
         if (!cabinetNo) {
           showMessage('error', '卡密数据异常，请联系管理员处理。');
