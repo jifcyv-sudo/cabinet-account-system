@@ -432,7 +432,7 @@
         <button class="btn btn-light" type="button" id="apRefreshBtn">刷新申诉</button>
         <button class="btn btn-light" type="button" id="apCollapseBtn">收起</button>
       </div>
-      <div class="ap-tip">机器人每 10 秒扫描一次新申诉：含辱骂、无理取闹、威胁的自动驳回；说明误封或诚恳道歉、且没有脏话的自动解封。判断不出来的留在「待处理」等你手动处理。网络慢时会保留上次列表并自动重试，不会连续叠加请求。</div>
+      <div class="ap-tip">网页机器人每 10 秒扫描一次新申诉，只有「通过 / 驳回」两种结果：含辱骂、无理取闹、威胁，或理由不足以确认误封的自动驳回；说明误封或诚恳道歉、且没有脏话的自动通过。要关闭管理端后仍自动运行，需要执行 Supabase 定时机器人 SQL。网络慢时会保留上次列表并自动重试。</div>
       <div class="ap-list" id="apList"><div class="empty">暂无申诉。</div></div>
     </section>
 
@@ -1622,7 +1622,8 @@ function setAddFieldError(id,message){var input=$(id),field=input&&input.closest
     if ((hasApology || hasFalse) && long) {
       return { act: 'approved', note: '机器人通过：' + (hasApology ? '诚恳说明并道歉' : '说明属于误封') + '，且无辱骂内容' };
     }
-    return { act: 'wait', note: '机器人无法判断，转人工处理' };
+    // 机器人没有“待处理”选项：证据不足或无法确认误封时，默认驳回，避免自动解封风险。
+    return { act: 'rejected', note: '机器人驳回：申诉理由不充分或无法确认误封' };
   }
 
   function apTag(st) {
@@ -1722,7 +1723,7 @@ function setAddFieldError(id,message){var input=$(id),field=input&&input.closest
   }
 
   async function botScan() {
-    if (botScanning || appealLoading || document.hidden) return;
+    if (botScanning || appealLoading) return;
     botScanning = true;
     try {
       var rows = await loadAppeals({ silent: true });
@@ -1746,15 +1747,35 @@ function setAddFieldError(id,message){var input=$(id),field=input&&input.closest
     }
   }
 
-  function botApply(on) {
+  function syncBotSettingToServer(on) {
+    return api('/cabinet_bot_settings?on_conflict=key', {
+      method: 'POST',
+      headers: { Prefer: 'resolution=merge-duplicates' },
+      body: JSON.stringify({
+        key: 'appeal_bot_enabled',
+        value: on ? 'true' : 'false',
+        updated_at: new Date().toISOString()
+      })
+    });
+  }
+
+  async function loadBotSettingFromServer() {
+    var rows = await api('/cabinet_bot_settings?select=key,value&key=eq.appeal_bot_enabled');
+    if (!Array.isArray(rows) || !rows.length) return null;
+    return rows[0].value === 'true';
+  }
+
+  function botApply(on, options) {
+    options = options || {};
     var st = document.getElementById('botState');
-    if (st) st.textContent = on ? '机器人审核已开启（每 10 秒扫描）' : '机器人审核已关闭';
+    if (st) st.textContent = on ? '机器人审核已开启（网页每 10 秒扫描；数据库定时任务同步运行）' : '机器人审核已关闭（数据库定时任务也会停止）';
     try { localStorage.setItem('cab_bot_on_v1', on ? '1' : '0'); } catch (e) {}
     if (botTimer) { clearInterval(botTimer); botTimer = null; }
     if (on) { botTimer = setInterval(function () {
       var page = document.getElementById('adminPage');
-      if (page && page.classList.contains('show') && !document.hidden) botScan();
+      if (page && page.classList.contains('show')) botScan();
     }, 10000); botScan(); }
+    if (!options.skipRemote) syncBotSettingToServer(on).catch(function () {});
   }
 
   document.addEventListener('visibilitychange', function () {
@@ -1817,7 +1838,14 @@ function setAddFieldError(id,message){var input=$(id),field=input&&input.closest
       var saved = '0';
       try { saved = localStorage.getItem('cab_bot_on_v1') || '0'; } catch (e) { saved = '0'; }
       botToggle.checked = saved === '1';
-      botApply(botToggle.checked);
+      botApply(botToggle.checked, { skipRemote: true });
+      loadBotSettingFromServer().then(function (remoteOn) {
+        if (remoteOn === null) {
+          return syncBotSettingToServer(botToggle.checked).catch(function () {});
+        }
+        botToggle.checked = remoteOn;
+        botApply(remoteOn, { skipRemote: true });
+      }).catch(function () {});
       botToggle.addEventListener('change', function () { botApply(botToggle.checked); });
     }
     setTimeout(function () { loadAppeals(); }, 900);
