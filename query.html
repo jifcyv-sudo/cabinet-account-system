@@ -1968,7 +1968,15 @@
         scheduleAutoVerify();
       });
       keyInput.addEventListener('change', function () {
-        if (keyInput.value.trim()) runAutoVerify();
+        var key = keyInput.value.trim();
+        if (!key) return;
+        // 输入时已经校验过；手机点提交会先触发失焦 change，这里不能重复校验并把按钮重新置灰。
+        if (verifyState === 'valid' || verifyState === 'checking' || verifyState === 'invalid') return;
+        runAutoVerify(key);
+      });
+      // 点击提交按钮时不让输入框失焦触发额外 change；按钮本身的 click/submit 不受影响。
+      queryBtn.addEventListener('mousedown', function (event) {
+        if (!queryBtn.disabled) event.preventDefault();
       });
 
       // ===== 站点维护检测：管理员开启后，本页刷新或实时检测即显示维护提示 =====
