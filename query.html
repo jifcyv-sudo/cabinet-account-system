@@ -841,6 +841,7 @@
       touch-action: none;
     }
     .risk-gate[hidden] { display: none; }
+    .risk-gate.appeal-open { touch-action: pan-y; }
 
     .risk-head {
       display: flex;
@@ -950,20 +951,40 @@
       position: fixed;
       inset: 0;
       z-index: 3200;
-      display: grid;
-      place-items: center;
+      display: flex;
+      align-items: center;
+      justify-content: center;
       padding: 20px;
+      overflow-y: auto;
+      -webkit-overflow-scrolling: touch;
+      touch-action: pan-y;
       background: rgba(0, 0, 0, .38);
     }
     .appeal-sheet[hidden] { display: none; }
+    .appeal-sheet [hidden] { display: none !important; }
+    .appeal-sheet.is-fullscreen {
+      display: block;
+      padding: 0;
+      overflow-y: auto;
+      background: #fff;
+    }
     .appeal-card {
       width: 100%;
       max-width: 380px;
+      margin: auto;
       background: #fff;
       border: 1px solid #d0d0d0;
       border-radius: 4px;
       padding: 18px 16px 16px;
       box-shadow: 0 3px 14px rgba(0, 0, 0, .18);
+    }
+    .appeal-sheet.is-fullscreen .appeal-card {
+      max-width: none;
+      min-height: 100%;
+      margin: 0;
+      border: 0;
+      border-radius: 0;
+      box-shadow: none;
     }
     .appeal-card h3 { font-size: 16px; font-weight: 700; color: #222; }
     .appeal-sub { margin-top: 8px; font-size: 12.5px; line-height: 1.7; color: #666; }
@@ -998,22 +1019,31 @@
     .appeal-msg { margin-top: 10px; font-size: 12.5px; line-height: 1.6; color: #b3261e; }
     .appeal-msg.ok { color: #157347; }
 
-    .appeal-done-card { text-align: center; }
-    .appeal-check {
-      width: 42px;
-      height: 42px;
-      margin: 0 0 14px;
+    .appeal-done-card {
+      min-height: 100%;
       display: flex;
-      justify-content: flex-start;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 48px 28px;
+      text-align: center;
     }
-    .appeal-check svg { width: 42px; height: 42px; overflow: visible; }
+    .appeal-check {
+      width: 68px;
+      height: 68px;
+      margin: 0 0 22px;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+    }
+    .appeal-check svg { width: 68px; height: 68px; overflow: visible; }
     .check-circle {
       fill: none;
       stroke: #16a34a;
       stroke-width: 2.5;
       stroke-dasharray: 151;
       stroke-dashoffset: 151;
-      animation: checkCircleDraw .55s ease-out forwards;
+      animation: checkCircleDraw 1.55s ease-out forwards;
     }
     .check-mark {
       fill: none;
@@ -1023,17 +1053,17 @@
       stroke-linejoin: round;
       stroke-dasharray: 42;
       stroke-dashoffset: 42;
-      animation: checkMarkDraw .28s .45s ease-out forwards;
+      animation: checkMarkDraw .58s 1.28s ease-out forwards;
     }
     @keyframes checkCircleDraw { to { stroke-dashoffset: 0; } }
     @keyframes checkMarkDraw { to { stroke-dashoffset: 0; } }
-    .appeal-done-text { font-size: 15px; line-height: 1.75; color: #222; }
-    .appeal-wait { margin-top: 8px; font-size: 12px; line-height: 1.6; color: #777; }
+    .appeal-done-text { font-size: 16px; line-height: 1.75; color: #222; }
+    .appeal-wait { margin-top: 10px; font-size: 13px; line-height: 1.6; color: #777; }
     .appeal-return {
       display: block;
-      width: 140px;
-      margin: 18px auto 0;
-      padding: 10px 14px;
+      width: 150px;
+      margin: 28px auto 0;
+      padding: 11px 14px;
       font-size: 14px;
       color: #fff;
       background: #16a34a;
@@ -1042,6 +1072,28 @@
       cursor: pointer;
     }
     .appeal-return:active { background: #15803d; }
+
+    .appeal-fail-card { text-align: center; }
+    .appeal-fail-face {
+      width: 72px;
+      height: 72px;
+      margin: 2px auto 16px;
+    }
+    .appeal-fail-face svg { display: block; width: 100%; height: 100%; }
+    .appeal-fail-text { font-size: 16px; line-height: 1.8; color: #222; }
+    .appeal-confirm {
+      display: block;
+      width: 100%;
+      margin-top: 22px;
+      padding: 10px 14px;
+      font-size: 14px;
+      color: #222;
+      background: #fff;
+      border: 1px solid #bdbdbd;
+      border-radius: 3px;
+      cursor: pointer;
+    }
+    .appeal-confirm:active { background: #f2f2f2; }
 
   </style>
 </head>
@@ -2108,8 +2160,21 @@
           </svg>
         </div>
         <p class="appeal-done-text" id="appealDoneText">您的提交证据已发送，等待处理</p>
-        <p class="appeal-wait" id="appealWaitText">正在实时查询处理结果，请勿关闭页面</p>
+        <p class="appeal-wait" id="appealWaitText">正在处理结果</p>
         <button type="button" class="appeal-return" id="appealReturn">返回</button>
+      </div>
+
+      <div class="appeal-card appeal-fail-card" id="appealFailCard" hidden>
+        <div class="appeal-fail-face" aria-hidden="true">
+          <svg viewBox="0 0 64 64">
+            <circle cx="32" cy="32" r="28" fill="#fff0f0" stroke="#d32f2f" stroke-width="3"></circle>
+            <circle cx="23" cy="27" r="2.8" fill="#d32f2f"></circle>
+            <circle cx="41" cy="27" r="2.8" fill="#d32f2f"></circle>
+            <path d="M22 43c3.2-5.2 16.8-5.2 20 0" fill="none" stroke="#d32f2f" stroke-width="3" stroke-linecap="round"></path>
+          </svg>
+        </div>
+        <p class="appeal-fail-text">您的申诉请求已失败，下次不要再犯了</p>
+        <button type="button" class="appeal-confirm" id="appealConfirm">确定</button>
       </div>
     </div>
   </div>
@@ -3414,23 +3479,56 @@
       function showAppealForm() {
         var form = el('appealFormCard');
         var done = el('appealDoneCard');
+        var fail = el('appealFailCard');
+        var sheet = el('appealSheet');
         if (form) form.hidden = false;
         if (done) done.hidden = true;
+        if (fail) fail.hidden = true;
+        if (sheet) sheet.classList.remove('is-fullscreen');
+      }
+
+      function restartCheckAnimation(done) {
+        if (!done) return;
+        var nodes = done.querySelectorAll('.check-circle, .check-mark');
+        for (var i = 0; i < nodes.length; i++) {
+          nodes[i].style.animation = 'none';
+          void nodes[i].getBoundingClientRect();
+          nodes[i].style.animation = '';
+        }
       }
 
       function showAppealDone() {
         var form = el('appealFormCard');
         var done = el('appealDoneCard');
+        var fail = el('appealFailCard');
+        var sheet = el('appealSheet');
         if (form) form.hidden = true;
+        if (fail) fail.hidden = true;
         if (done) done.hidden = false;
+        if (sheet) sheet.classList.add('is-fullscreen');
         var title = el('appealDoneText');
         var wait = el('appealWaitText');
         if (title) title.textContent = '您的提交证据已发送，等待处理';
-        if (wait) wait.textContent = '正在实时查询处理结果，请勿关闭页面';
+        if (wait) wait.textContent = '正在处理结果';
+        restartCheckAnimation(done);
+      }
+
+      function showAppealFail() {
+        var form = el('appealFormCard');
+        var done = el('appealDoneCard');
+        var fail = el('appealFailCard');
+        var sheet = el('appealSheet');
+        if (form) form.hidden = true;
+        if (done) done.hidden = true;
+        if (fail) fail.hidden = false;
+        if (sheet) sheet.classList.remove('is-fullscreen');
+        stopAppealWatch();
+        appealWaiting = false;
       }
 
       function appealOpenSheet() {
         if (el('appealSheet')) el('appealSheet').hidden = false;
+        if (el('riskGate')) el('riskGate').classList.add('appeal-open');
         if (appealWaiting) {
           showAppealDone();
           startAppealWatch();
@@ -3451,19 +3549,31 @@
             showAppealDone();
             startAppealWatch();
           } else if (d.status === 'rejected') {
-            appealTip('', '上次申诉未通过：' + (d.note || '不符合解封条件') + '。可修改内容后重新提交。');
+            showAppealFail();
           }
         }).catch(function () {});
       }
 
       function appealCloseSheet() {
         if (el('appealSheet')) el('appealSheet').hidden = true;
+        if (el('riskGate')) el('riskGate').classList.remove('appeal-open');
         stopAppealWatch();
       }
 
       function appealReturn() {
         if (el('appealSheet')) el('appealSheet').hidden = true;
+        if (el('riskGate')) el('riskGate').classList.remove('appeal-open');
         stopAppealWatch();
+      }
+
+      function appealConfirmBack() {
+        showAppealForm();
+        if (el('appealText')) {
+          el('appealText').disabled = false;
+          try { el('appealText').focus(); } catch (e) {}
+        }
+        setAppealBtn('idle');
+        appealTip('', '');
       }
 
       var PROFANE = ['傻逼','煞笔','沙比','智障','脑残','废物','垃圾','恶心','滚蛋','妈的','他妈的','操你','狗东西','畜生','骗子','破系统','狗管理','去死','妈的个','mdzz'];
@@ -3509,12 +3619,7 @@
           }
 
           if (d.status === 'rejected') {
-            stopAppealWatch();
-            appealWaiting = false;
-            showAppealForm();
-            if (el('appealText')) el('appealText').disabled = false;
-            setAppealBtn('idle');
-            appealTip('', '申诉未通过：' + (d.note || '不符合解封条件') + '。可修改内容后重新提交。');
+            showAppealFail();
           }
         }).catch(function () {});
       }
@@ -3596,10 +3701,11 @@
       }
 
       function bindAppeal() {
-        var open = el('appealOpen'), close = el('appealCancel'), send = el('appealSubmit'), back = el('appealReturn'), t = el('appealText');
+        var open = el('appealOpen'), close = el('appealCancel'), send = el('appealSubmit'), back = el('appealReturn'), confirm = el('appealConfirm'), t = el('appealText');
         if (open) open.addEventListener('click', function (e) { e.preventDefault(); appealOpenSheet(); });
         if (close) close.addEventListener('click', function (e) { e.preventDefault(); appealCloseSheet(); });
         if (back) back.addEventListener('click', function (e) { e.preventDefault(); appealReturn(); });
+        if (confirm) confirm.addEventListener('click', function (e) { e.preventDefault(); appealConfirmBack(); });
         if (send) send.addEventListener('click', function (e) { e.preventDefault(); appealSubmit(); });
         if (t) t.addEventListener('input', function () {
           var c = el('appealCount');
