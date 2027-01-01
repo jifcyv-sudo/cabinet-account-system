@@ -328,6 +328,24 @@
 .ban-hit-note { font-size: 12px; color: var(--muted, #64748b); margin: 0 0 6px; }
 .ban-miss { font-size: 12.5px; color: var(--amber); background: var(--amber-light); border: 1px solid #f5e3c3; border-radius: 7px; padding: 9px 11px; }
 .ban-flag { flex: none; font-size: 11.5px; color: var(--green); background: var(--green-light); border: 1px solid #cdebd6; border-radius: 999px; padding: 3px 8px; }
+
+/* 本地订单生成器 */
+.order-tool { display: flex; flex-direction: column; gap: 10px; }
+.order-key-row { display: flex; gap: 8px; flex-wrap: wrap; }
+.order-key-row input {
+  flex: 1; min-width: 220px; min-height: 40px; padding: 9px 12px; font-size: 14px;
+  border: 1px solid #cbd5e1; border-radius: 7px; background: #fff; color: var(--txt);
+  font-family: ui-monospace, Menlo, monospace;
+}
+.order-key-row input:focus { outline: none; border-color: var(--blue); box-shadow: 0 0 0 3px rgba(47,111,237,.12); }
+.order-result {
+  width: 100%; min-height: 220px; padding: 12px; resize: vertical; box-sizing: border-box;
+  border: 1px solid #cbd5e1; border-radius: 8px; background: #fbfcfe; color: var(--txt);
+  font-size: 13px; line-height: 1.7; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  white-space: pre; overflow-x: auto;
+}
+.order-actions { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.order-tip { font-size: 12px; color: var(--txt-dim); }
 </style>
 </head>
 <body>
@@ -542,6 +560,24 @@
           <button class="btn btn-gray" type="reset">重置表单</button>
         </div>
       </form>
+    </section>
+
+    <section class="panel" id="orderPanel">
+      <div class="panel-title">
+        <h3>生成订单</h3>
+        <span class="hint">仅在当前页面本地生成，不会写入数据库，也不会推送到查询端</span>
+      </div>
+      <div class="order-tool">
+        <div class="order-key-row">
+          <input id="orderCardKey" type="text" autocomplete="off" placeholder="填写卡密后自动生成订单">
+          <button class="btn btn-light" type="button" id="orderSyncBtn">读取上方卡密</button>
+        </div>
+        <textarea id="orderResult" class="order-result" readonly placeholder="填写卡密后，这里会自动生成订单文本…"></textarea>
+        <div class="order-actions">
+          <button class="btn btn-blue" type="button" id="copyOrderBtn">复制订单</button>
+          <span class="order-tip" id="orderTip">本地生成，不入库、不推送查询端</span>
+        </div>
+      </div>
     </section>
 
     <section class="panel">
@@ -1862,6 +1898,88 @@ function setAddFieldError(id,message){var input=$(id),field=input&&input.closest
     }, 12000);
     setTimeout(loadBans, 800);
   });
+})();
+</script>
+
+<script>
+// ===== 本地订单生成器：只拼装文本，不请求 Supabase、不写入任何表 =====
+(function () {
+  var keyInput = document.getElementById('orderCardKey');
+  var resultBox = document.getElementById('orderResult');
+  var syncBtn = document.getElementById('orderSyncBtn');
+  var copyBtn = document.getElementById('copyOrderBtn');
+  var tip = document.getElementById('orderTip');
+  var addSecretInput = document.getElementById('addSecretKey');
+  var QUERY_URL = 'https://jifcyv-sudo.github.io/cabinet-account-system/query.html';
+
+  if (!keyInput || !resultBox || !copyBtn) return;
+
+  function buildOrder(cardKey) {
+    return [
+      '━━┉┉┉┉┉∞┉┉┉┉┉━━',
+      '账号数量:1   ',
+      '━━┉┉┉┉┉∞┉┉┉┉┉━━',
+      '卡密：' + cardKey,
+      '━━┉┉┉┉┉∞┉┉┉┉┉━━',
+      '自助获取链接：',
+      QUERY_URL,
+      '复制链接到浏览器打开即可~。'
+    ].join('\n');
+  }
+
+  function renderOrder() {
+    var cardKey = keyInput.value.trim();
+    resultBox.value = cardKey ? buildOrder(cardKey) : '';
+    if (tip) tip.textContent = cardKey ? '已自动生成，可直接复制' : '本地生成，不入库、不推送查询端';
+  }
+
+  function syncFromAddForm(force) {
+    if (!addSecretInput) return;
+    if (!force && document.activeElement === keyInput) return;
+    var cardKey = addSecretInput.value.trim();
+    if (!cardKey) return;
+    if (force || keyInput.value.trim() !== cardKey) {
+      keyInput.value = cardKey;
+      renderOrder();
+    }
+  }
+
+  keyInput.addEventListener('input', renderOrder);
+  if (syncBtn) {
+    syncBtn.addEventListener('click', function () {
+      syncFromAddForm(true);
+      if (!keyInput.value.trim()) {
+        toast('上方卡密为空，请先填写或选择卡密');
+        keyInput.focus();
+      }
+    });
+  }
+  if (addSecretInput) {
+    addSecretInput.addEventListener('input', function () { syncFromAddForm(false); });
+  }
+  // 批量生成卡密是程序赋值，不会触发 input；点击卡密后延迟同步一次。
+  document.addEventListener('click', function (event) {
+    if (event.target.closest && event.target.closest('#generatedList')) {
+      setTimeout(function () { syncFromAddForm(false); }, 0);
+    }
+  }, true);
+
+  copyBtn.addEventListener('click', function () {
+    var text = resultBox.value;
+    if (!text) {
+      toast('请先填写卡密生成订单');
+      keyInput.focus();
+      return;
+    }
+    copyText(text).then(function () {
+      toast('订单已复制');
+      if (tip) tip.textContent = '✅ 订单已复制，可直接发给买家';
+    }).catch(function () {
+      toast('复制失败，请手动选择订单文本复制');
+    });
+  });
+
+  renderOrder();
 })();
 </script>
 </body>
