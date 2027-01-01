@@ -1877,9 +1877,15 @@
           verifyState = result.code === 'verify_valid' ? 'valid' : 'invalid';
           setVerifyHint(result.type, result.text);
           updateQueryButton();
-          if (result.code === 'verify_valid') clearVfFails();
+          if (result.code === 'verify_valid' && typeof window.clearVfFails === 'function') window.clearVfFails();
           // 卡密无效/已被使用等错误计入持久化试错记录
-          if (result.type === 'error' && typeof window.__riskVerifyFail === 'function') window.__riskVerifyFail(key);
+          var vfFailCount = 0;
+          if (result.type === 'error' && typeof window.__riskVerifyFail === 'function') {
+            vfFailCount = Number(window.__riskVerifyFail(key)) || 0;
+          }
+          if (vfFailCount > 0 && !window.__riskBlocked) {
+            setVerifyHint('error', result.text + '（同一卡密已错误 ' + vfFailCount + '/11 次，满 11 次将封禁）');
+          }
         }).catch(function (err) {
           if (seq !== autoVerifySeq || keyInput.value.trim() !== key) return;
           console.error('卡密自动校验失败', err);
@@ -2829,6 +2835,7 @@
           localStorage.removeItem(VF_KEY_COUNT_KEY);
         } catch (e) {}
       }
+      window.clearVfFails = clearVfFails;
 
       window.__riskVerifyFail = function (key) {
         if (blocked) return;
@@ -2873,6 +2880,7 @@
 
         // 同一把卡密的重复错误先只计数，避免风险分提前触发；尝试多把不同卡密时继续累计风险
         if (distinct > 2) riskHit('试错卡密', true);
+        return sameCount;
       };
 
       // 短时间内反复刷新页面（抓包时常靠刷新复现请求）
@@ -3220,6 +3228,19 @@
           clearInterval(syncTimer); syncTimer = null;
         }
         syncCode = code;
+
+        // 已经服务器确认录入过：刷新、重进、关 VPN/抓包工具都直接保持 100%，不能回到未确认状态
+        var okRec = syncRead(BAN_OK_KEY);
+        if (okRec && okRec.code === code) {
+          syncDone = true;
+          syncStart = Date.now();
+          syncWrite(SYNC_KEY, null);
+          if (syncTimer) { clearInterval(syncTimer); syncTimer = null; }
+          syncTick();
+          setSyncState('封禁记录：服务器已确认，已录入系统');
+          return;
+        }
+
         var rec = syncRead(SYNC_KEY);
         if (rec && rec.code === code && typeof rec.at === 'number' && Date.now() - rec.at < 3600000) {
           syncStart = rec.at;                       // 刷新后接着原来的进度走，不重新计时
@@ -3250,7 +3271,8 @@
 
       var BAN_OK_KEY = 'cab_ban_ok_v1';   // 服务器确认写过的凭据：之后查不到 = 后台删了记录，据此自动放行
 
-      function syncConfirm() {
+      function syncConfirm(code) {
+        if (code) syncCode = code;
         if (!syncCode) return;
         syncDone = true;
         syncWrite(BAN_OK_KEY, { code: syncCode, at: Date.now() });
@@ -3316,7 +3338,7 @@
           banPushInFlight = false;
           applyRisk(d);   // 服务器会把"第几次被封 + 同 IP 违规次数"折成风险值回传
           if (d && d.code && d.code !== code) adoptBanCode(d.code);   // 服务器给了权威代码就跟着它走
-          if (d && (d.ok === true || d.success === true)) { banPushTries = 0; syncConfirm(); return; }
+          if (d && (d.ok === true || d.success === true)) { banPushTries = 0; syncConfirm(d.code || code); return; }
           setSyncState('封禁记录：服务器未确认，正在重试');
           scheduleBanPush(code, reason, fp);
         }).catch(function () {
@@ -3419,7 +3441,7 @@
           if (d && d.banned === true) {             // 服务器有封禁记录：无条件拦
             var c = d.code || code || '';
             if (c) adoptBanCode(c); else saveLocalBan(c);
-            syncConfirm();
+            syncConfirm(c || code);
             if (!banned) {
               showBanPage(c);                       // 只有第一次进封禁页才全量渲染
             } else if (el('riskFoot')) {
@@ -3439,17 +3461,19 @@
             autoRelease();          // 自动恢复到可用状态，不需要用户手动刷新
             return;
           }
-          // 服务器查不到这条记录
+          // 服务器暂时查不到这条记录：
           //   ① 之前从没写成功 → 保持拦截并补写；
-          //   ② 之前服务器已确认写过（有凭据）→ 说明记录是后台删掉的，等同解封，自动放行
+          //   ② 已经成功录入过（有凭据）→ 也不能由前端自行撤销，继续保持封禁并补写。
+          // 只有服务器明确返回 known=true、banned=false（管理员手动解封）才会走上面的放行分支。
           var ok = syncRead(BAN_OK_KEY);
           if (code && ok && ok.code === code) {
-            if (done) done('cleared');
-            autoRelease();
+            if (!banned) showBanPage(code);
+            if (!banPushInFlight) pushBan(code, 'sync-after-confirmed');
+            if (done) done('persistent');
             return;
           }
           if (code) {
-            pushBan(code, 'sync');
+            if (!banPushInFlight) pushBan(code, 'sync');
             if (!banned) showBanPage(code);
           }
           if (done) done('unknown');
