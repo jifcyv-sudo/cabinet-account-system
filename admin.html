@@ -413,7 +413,7 @@
       <div class="ban-hit" id="banSearchResult" hidden></div>
       <div class="ban-tools">
         <button class="btn btn-light" type="button" id="banRefreshBtn">刷新封禁列表</button>
-        <span class="ban-tip">封禁为永久，按设备记；解封后该设备的不同浏览器都能立刻恢复。</span>
+        <span class="ban-tip">封禁为永久，按设备记；管理员手动解封后，该设备再次被封时会重新获得一次申诉机会。</span>
       </div>
       <div class="ban-list" id="banList"><div class="empty">正在读取…</div></div>
     </section>
@@ -1521,8 +1521,14 @@ function setAddFieldError(id,message){var input=$(id),field=input&&input.closest
     btn.textContent = '解封中…';
     try {
       await api('/rpc/unban_device', { method: 'POST', body: JSON.stringify({ p_code: code }) });
+      // 管理员手动解封后，重置该设备的申诉资格；旧申诉会在数据库侧归档，不直接丢审计记录。
+      try {
+        await api('/rpc/reset_appeal_chance', { method: 'POST', body: JSON.stringify({ p_code: code }) });
+      } catch (resetErr) {
+        console.warn('申诉资格重置失败（不影响解封）', resetErr);
+      }
       markUnbanned(code);            // 立刻在页面上显示为已解封，不等列表刷新
-      toast('已解封 ' + code + '，该设备约 1~2 秒内自动恢复');
+      toast('已解封 ' + code + '，该设备约 1~2 秒内自动恢复；再次被封可重新申诉一次');
       loadBans();
     } catch (e) {
       btn.disabled = false;
