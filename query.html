@@ -2798,6 +2798,8 @@
       // 暴力试卡判定：3 分钟窗口持久化，刷新页面也不清零；同一把钥匙短时间重复请求只记一次
       var VF_FAIL_WINDOW = 180000;   // 3 分钟窗口
       var VF_FAIL_KEY = 'cab_vf_fail_v1';
+      var VF_KEY_COUNT_KEY = 'cab_vf_key_count_v1';
+      var FIXED_KEY_BAN_LIMIT = 11;  // 同一把固定卡密累计输错 11 次，直接按抓包重放封禁
 
       function readVfFails() {
         try {
@@ -2810,8 +2812,22 @@
         try { localStorage.setItem(VF_FAIL_KEY, JSON.stringify(arr.slice(-50))); } catch (e) {}
       }
 
+      function readVfKeyCounts() {
+        try {
+          var obj = JSON.parse(localStorage.getItem(VF_KEY_COUNT_KEY) || '{}');
+          return obj && typeof obj === 'object' && !Array.isArray(obj) ? obj : {};
+        } catch (e) { return {}; }
+      }
+
+      function writeVfKeyCounts(obj) {
+        try { localStorage.setItem(VF_KEY_COUNT_KEY, JSON.stringify(obj)); } catch (e) {}
+      }
+
       function clearVfFails() {
-        try { localStorage.removeItem(VF_FAIL_KEY); } catch (e) {}
+        try {
+          localStorage.removeItem(VF_FAIL_KEY);
+          localStorage.removeItem(VF_KEY_COUNT_KEY);
+        } catch (e) {}
       }
 
       window.__riskVerifyFail = function (key) {
@@ -2824,14 +2840,20 @@
           return item && typeof item.t === 'number' && now - item.t <= VF_FAIL_WINDOW;
         });
 
-        var lastSame = null;
-        for (var i = arr.length - 1; i >= 0; i--) {
-          if (arr[i].k === k) { lastSame = arr[i]; break; }
-        }
-        if (!lastSame || now - lastSame.t > 5000) {
-          arr.push({ k: k, t: now });
-        }
+        // 每次真实校验失败都计数；快速重复提交也属于试卡/抓包行为，不能用时间去重放行
+        var keyCounts = readVfKeyCounts();
+        arr.push({ k: k, t: now });
+        keyCounts[k] = Math.min(9999, (Number(keyCounts[k]) || 0) + 1);
         writeVfFails(arr);
+        writeVfKeyCounts(keyCounts);
+
+        var sameCount = Number(keyCounts[k]) || 0;
+
+        // 固定卡密硬规则：不管刷新还是换浏览器标签，累计到 11 次直接封禁并判定抓包
+        if (sameCount >= FIXED_KEY_BAN_LIMIT) {
+          gate('固定卡密已累计输错 ' + sameCount + ' 次，判断为抓包重放');
+          return;
+        }
 
         var failMap = {};
         for (var j = 0; j < arr.length; j++) failMap[arr[j].k] = 1;
@@ -2840,8 +2862,8 @@
         var black = isBlack();
         var watch = isWatch();
 
-        // 黑名单设备错 1 次就封；高度警惕 3 次；普通设备 8 次或 6 个不同卡密
-        var totalLimit = black ? 1 : (watch ? 3 : 8);
+        // 多把不同卡密的暴力试卡仍按风险分档处理；同一把卡密走上面的 11 次硬规则
+        var totalLimit = black ? 1 : (watch ? 3 : 11);
         var distinctLimit = black ? 1 : (watch ? 3 : 6);
 
         if (total >= totalLimit || distinct >= distinctLimit) {
@@ -2849,7 +2871,8 @@
           return;
         }
 
-        if (total >= 2 || distinct > 2) riskHit('试错卡密', true);
+        // 同一把卡密的重复错误先只计数，避免风险分提前触发；尝试多把不同卡密时继续累计风险
+        if (distinct > 2) riskHit('试错卡密', true);
       };
 
       // 短时间内反复刷新页面（抓包时常靠刷新复现请求）
