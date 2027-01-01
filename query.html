@@ -2258,6 +2258,7 @@
 
       // 设备封禁（永久，跨浏览器：按设备指纹记账）
       var BAN_KEY = 'cab_ban_v1';
+      var BAN_REASON_KEY = 'cab_ban_reason_v1';
       var BAN_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
       var BAN_API = 'https://fkerpglcsaiukcxxmvtu.supabase.co/rest/v1/rpc/';
       var BAN_PUBKEY = 'sb_publishable_7lq0AJ448RD1TSE2uWzN5A_7CHbq4Kd';
@@ -2449,13 +2450,13 @@
         blockedAt = Date.now();
         markSuspect(ip || firstIP);   // 本次被拦的网络不当作下次的可信基线
 
+        saveBanReason(reason);
         var code = registerBan(reason);   // 生成并上报 5 位封禁代码，永久封禁设备
         startSyncProgress(code);          // 命中即自动开始写入进度，不需要刷新才激活
 
         var g = el('riskGate');
         var desc = el('riskDesc');
-        if (desc) desc.textContent = '系统检测到当前网络环境存在风险（' + reason + '），已立即中止本次访问。';
-        if (isBlack() && desc) desc.textContent = '该设备违规次数过多，已进入黑名单，任何异常动作都会立即封禁（' + reason + '）';
+        if (desc) desc.textContent = formatBanReason(reason);
         if (el('riskTip')) el('riskTip').textContent = '该设备已被永久封禁，换网络、换浏览器、清缓存都不起作用。如需申诉，请联系客服并提供下方封禁代码';
         if (el('riskFoot')) el('riskFoot').textContent = '封禁代码：' + code;
         if (el('appealWrap')) el('appealWrap').hidden = true;
@@ -3140,6 +3141,26 @@
         gate('检测到本地封禁标记被篡改（有人试图手动解除封锁）');
       }
 
+      function saveBanReason(reason) {
+        var text = String(reason || '').trim().slice(0, 200);
+        if (!text) return;
+        try { localStorage.setItem(BAN_REASON_KEY, text); } catch (e) {}
+        try { sessionStorage.setItem(BAN_REASON_KEY, text); } catch (e) {}
+      }
+
+      function readBanReason() {
+        try {
+          return localStorage.getItem(BAN_REASON_KEY) || sessionStorage.getItem(BAN_REASON_KEY) || '';
+        } catch (e) { return ''; }
+      }
+
+      function formatBanReason(reason) {
+        var text = String(reason || readBanReason() || '').trim();
+        if (!text) text = '检测到违规作弊行为，已按安全规则限制访问。';
+        if (!/[。！？.!?]$/.test(text)) text += '。';
+        return '原因：' + text;
+      }
+
       function readLocalBan() {
         var raw = null;
         try { raw = localStorage.getItem(BAN_KEY); } catch (e) { raw = null; }
@@ -3462,6 +3483,7 @@
 
       // 生成并上报封禁代码（同一设备沿用同一个代码，优先复用本地/服务器已有的）
       function registerBan(reason) {
+        if (reason) saveBanReason(reason);
         if (banCode) { pushBan(banCode, reason); return banCode; }
         var l = readLocalBan();
         if (l && l.code) { adoptBanCode(l.code); pushBan(l.code, reason); return l.code; }
@@ -3471,7 +3493,7 @@
       }
 
       // 永久封禁页：不管网络是否正常都只显示这一页
-      function showBanPage(code) {
+      function showBanPage(code, reason) {
         // 已经停在这一页：只更新封禁代码，其余一律不动
         // （以前每 1.5 秒重跑一次这段，会把申诉框 blur 掉，键盘一直自动收回）
         var gateEl = el('riskGate');
@@ -3488,8 +3510,9 @@
         blockedAt = Date.now();
 
         var g = el('riskGate');
+        if (reason) saveBanReason(reason);
         if (el('riskTitle')) el('riskTitle').textContent = '因作弊违规已被封禁';
-        if (el('riskDesc')) el('riskDesc').textContent = '该设备检测到违规作弊行为，已被永久封禁，本站不再提供任何服务。';
+        if (el('riskDesc')) el('riskDesc').textContent = formatBanReason(reason);
         if (el('riskTip')) el('riskTip').textContent = '解封前换网络、换浏览器、清缓存都不起作用，解封后本页会自动恢复。';
         if (el('riskFoot')) el('riskFoot').textContent = '封禁代码：' + (code || '未知');
         appealCode = code || '';
@@ -3522,10 +3545,12 @@
         banRpc('check_ban', body).then(function (d) {
           if (d && d.banned === true) {             // 服务器有封禁记录：无条件拦
             var c = d.code || code || '';
+            var serverReason = d.reason || d.ban_reason || d.p_reason || '';
+            if (serverReason) saveBanReason(serverReason);
             if (c) adoptBanCode(c); else saveLocalBan(c);
             syncConfirm(c || code);
             if (!banned) {
-              showBanPage(c);                       // 只有第一次进封禁页才全量渲染
+              showBanPage(c, serverReason);         // 只有第一次进封禁页才全量渲染
             } else if (el('riskFoot')) {
               el('riskFoot').textContent = '封禁代码：' + c;   // 之后只同步代码，不动输入框
             }
