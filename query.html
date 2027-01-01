@@ -1189,7 +1189,7 @@
       </section>
     </section>
 
-    <section class="shop-card">
+    <section class="shop-card" id="shopCard">
       <button type="button" class="shop-head" id="buyToggle" aria-expanded="false" aria-controls="buyPanel">
         <span class="shop-head-left">
           <span class="shop-icon" aria-hidden="true">
@@ -1299,9 +1299,12 @@
       var messageBox = document.getElementById('messageBox');
       var resultBox = document.getElementById('resultBox');
       var dataList = document.getElementById('dataList');
+      var shopCard = document.getElementById('shopCard');
       var globalNote = '';
       var autoVerifyTimer = null;
       var autoVerifySeq = 0;
+      var verifyRequest = null;
+      var verifyRequestKey = '';
       var verifyState = 'idle';
       var queryCompleted = false;
       var isQuerying = false;
@@ -1328,12 +1331,15 @@
       }
 
       function updateQueryButton() {
-        var canQuery = !isQuerying && !queryCompleted && verifyState === 'valid';
+        // 校验中也允许点击：第一次点击会等待校验完成并自动继续查询，避免手机上要点第二次。
+        var canQuery = !isQuerying && !queryCompleted;
         queryBtn.disabled = !canQuery;
         queryBtn.classList.toggle('is-disabled', !canQuery);
         queryBtn.classList.toggle('is-loading', isQuerying);
         if (!isQuerying) {
-          queryBtnText.textContent = queryCompleted ? '已提交，请勿重复点击' : '提交';
+          if (queryCompleted) queryBtnText.textContent = '已提交，请勿重复点击';
+          else if (verifyState === 'checking') queryBtnText.textContent = '校验中…';
+          else queryBtnText.textContent = '提交';
         }
       }
 
@@ -1481,6 +1487,7 @@
 
       function renderResult(record) {
         hideMessage();
+        if (shopCard) shopCard.hidden = true;
         dataList.innerHTML = '';
         renderStatusBadges(record);
         appendGlobalNoteRow();
@@ -1716,18 +1723,43 @@
       function handleQuery(event) {
         event.preventDefault();
 
-        if (queryCompleted || verifyState !== 'valid' || queryBtn.disabled) {
-          showMessage('error', queryCompleted ? '该卡密已查询，不能重复查询。' : '请等待卡密自动校验通过后再查询。');
+        if (queryCompleted || isQuerying) return;
+
+        var key = keyInput.value.trim();
+        keyInput.classList.remove('invalid');
+
+        if (!key) {
+          keyInput.classList.add('invalid');
+          keyInput.focus();
+          showMessage('error', '请输入卡密。');
           return;
         }
 
+        if (verifyState === 'invalid') {
+          setVerifyHint('error', '卡密无效或已使用');
+          return;
+        }
+
+        // 手机上第一次点提交可能正好触发输入框失焦校验；这里等待同一次校验完成后直接查询。
+        if (verifyState !== 'valid' || !verifiedCabinet) {
+          showMessage('info', '正在校验卡密，请稍候…');
+          ensureVerification(key).then(function (ok) {
+            if (ok && !queryCompleted && !isQuerying && keyInput.value.trim() === key) {
+              submitQuery();
+            }
+          });
+          return;
+        }
+
+        submitQuery();
+      }
+
+      function submitQuery() {
         cancelAutoVerify();
 
         var key = keyInput.value.trim();
         // 号码来自卡密自动对应的柜号，不再由用户输入
         var cabinetNo = verifiedCabinet;
-
-        keyInput.classList.remove('invalid');
 
         if (!key) {
           keyInput.classList.add('invalid');
@@ -1853,23 +1885,26 @@
         runAutoVerify();
       }
 
-      function runAutoVerify() {
-        var key = keyInput.value.trim();
+      function runAutoVerify(passedKey) {
+        var key = String(passedKey == null ? keyInput.value : passedKey).trim();
         if (!key) {
           verifyState = 'idle';
+          verifyRequest = null;
+          verifyRequestKey = '';
           resetVerifyHint();
           updateQueryButton();
-          return;
+          return Promise.resolve(false);
         }
 
         var seq = ++autoVerifySeq;
         verifyState = 'checking';
+        verifyRequestKey = key;
         updateQueryButton();
         setVerifyHint('checking', '校验中…');
         if (typeof window.__riskVerifyCheck === 'function') window.__riskVerifyCheck();
 
-        verifyRemote(key).then(function (rows) {
-          if (seq !== autoVerifySeq || keyInput.value.trim() !== key) return;
+        var request = verifyRemote(key).then(function (rows) {
+          if (seq !== autoVerifySeq || keyInput.value.trim() !== key) return false;
           var record = Array.isArray(rows) && rows.length ? rows[0] : null;
           var result = verifyResultMessage(record);
           verifiedCabinet = record ? String(record.cabinet_no == null ? '' : record.cabinet_no).trim() : '';
@@ -1881,14 +1916,31 @@
           if (result.type === 'error' && typeof window.__riskVerifyFail === 'function') {
             window.__riskVerifyFail(key);
           }
+          return result.code === 'verify_valid';
         }).catch(function (err) {
-          if (seq !== autoVerifySeq || keyInput.value.trim() !== key) return;
+          if (seq !== autoVerifySeq || keyInput.value.trim() !== key) return false;
           console.error('卡密自动校验失败', err);
           verifiedCabinet = '';
           verifyState = 'error';
           setVerifyHint('error', '卡密自动校验暂时失败，请检查网络。');
           updateQueryButton();
+          return false;
+        }).then(function (ok) {
+          if (verifyRequest === request) {
+            verifyRequest = null;
+            verifyRequestKey = '';
+          }
+          return ok;
         });
+
+        verifyRequest = request;
+        return request;
+      }
+
+      function ensureVerification(key) {
+        if (verifyState === 'valid' && verifiedCabinet) return Promise.resolve(true);
+        if (verifyRequest && verifyRequestKey === key) return verifyRequest;
+        return runAutoVerify(key);
       }
 
       function writeQueryLog(payload) {
@@ -1920,6 +1972,7 @@
         keyInput.classList.remove('invalid');
         hideMessage();
         hideResult();
+        if (shopCard) shopCard.hidden = false;
         resetVerifyHint();
         updateQueryButton();
         keyInput.focus();
