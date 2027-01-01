@@ -390,198 +390,6 @@
       height: auto;
     }
 
-    /* ===== 购买卡密（卡密商店） ===== */
-    .shop-card {
-      margin-top: 14px;
-      background: var(--card);
-      border: 1px solid #dce8e3;
-      border-radius: var(--radius);
-      box-shadow: 0 14px 34px rgba(16, 60, 45, .09);
-      overflow: hidden;
-    }
-
-    .shop-head {
-      width: 100%;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 12px;
-      padding: 16px 18px;
-      background:
-        radial-gradient(140px 90px at 8% -30%, rgba(255, 255, 255, .26), rgba(255, 255, 255, 0) 70%),
-        linear-gradient(135deg, #063a2c 0%, #0a6f4f 52%, #0e9f6e 100%);
-      color: #fff;
-      font-family: inherit;
-      text-align: left;
-      cursor: pointer;
-    }
-
-    .shop-head-left { display: flex; align-items: center; gap: 11px; min-width: 0; }
-
-    .shop-icon {
-      flex: none;
-      display: grid;
-      place-items: center;
-      width: 34px;
-      height: 34px;
-      border-radius: 11px;
-      background: rgba(255, 255, 255, .16);
-      border: 1px solid rgba(255, 255, 255, .22);
-      color: #fff;
-    }
-
-    .shop-icon svg { width: 18px; height: 18px; }
-
-    .shop-titles { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
-
-    .shop-kicker {
-      font-size: 10px;
-      letter-spacing: .16em;
-      color: rgba(255, 255, 255, .6);
-      line-height: 1;
-    }
-
-    .shop-title { font-size: 16.5px; font-weight: 700; letter-spacing: .02em; line-height: 1.2; }
-
-    .shop-chevron {
-      flex: none;
-      width: 18px;
-      height: 18px;
-      color: rgba(255, 255, 255, .82);
-      transition: transform .65s cubic-bezier(.45, 0, .2, 1);
-    }
-
-    .shop-head[aria-expanded="true"] .shop-chevron { transform: rotate(180deg); }
-
-    /* 卷帘门式展开：grid 轨道 0fr -> 1fr，高度慢慢下放 */
-    .shop-body {
-      display: grid;
-      grid-template-rows: 0fr;
-      visibility: hidden;
-      background: linear-gradient(180deg, #fbfefc 0%, #ffffff 60%);
-      transition:
-        grid-template-rows .9s cubic-bezier(.33, 0, .2, 1),
-        visibility 0s linear .9s;
-    }
-
-    .shop-body.open {
-      grid-template-rows: 1fr;
-      visibility: visible;
-      transition:
-        grid-template-rows .9s cubic-bezier(.33, 0, .2, 1),
-        visibility 0s;
-    }
-
-    .shop-body-clip {
-      overflow: hidden;
-      min-height: 0;
-    }
-
-    .shop-body-content {
-      padding: 18px 18px 16px;
-      transform: translateY(-16px);
-      opacity: 0;
-      transition:
-        transform .9s cubic-bezier(.33, 0, .2, 1),
-        opacity .65s ease;
-    }
-
-    .shop-body.open .shop-body-content {
-      transform: translateY(0);
-      opacity: 1;
-    }
-
-    .shop-price-row {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 12px;
-    }
-
-    .shop-price {
-      display: flex;
-      align-items: baseline;
-      gap: 3px;
-      line-height: 1;
-    }
-
-    .shop-price .cur { font-size: 15px; font-weight: 600; color: var(--primary); }
-
-    .shop-price .num {
-      font-size: 34px;
-      font-weight: 800;
-      letter-spacing: -.02em;
-      color: #0b3d2e;
-      font-variant-numeric: tabular-nums;
-    }
-
-    .shop-price .unit { margin-left: 3px; font-size: 12px; font-weight: 500; color: var(--muted); }
-
-    .shop-tag {
-      flex: none;
-      padding: 5px 10px;
-      border-radius: 999px;
-      background: #e9f7f1;
-      border: 1px solid #cfeade;
-      color: var(--primary-dark);
-      font-size: 11.5px;
-      font-weight: 600;
-      letter-spacing: .02em;
-    }
-
-    .shop-perks {
-      list-style: none;
-      margin: 15px 0 16px;
-      display: flex;
-      flex-direction: column;
-      gap: 7px;
-    }
-
-    .shop-perks li {
-      display: flex;
-      align-items: flex-start;
-      gap: 7px;
-      font-size: 12.5px;
-      line-height: 1.5;
-      color: #5c6b64;
-    }
-
-    .shop-perks svg { flex: none; width: 13px; height: 13px; margin-top: 2px; color: var(--primary); }
-
-    .shop-cta {
-      display: flex;
-      width: 100%;
-      height: 48px;
-      align-items: center;
-      justify-content: center;
-      gap: 6px;
-      border-radius: 12px;
-      background: linear-gradient(135deg, #12a978 0%, #0b7d56 100%);
-      box-shadow: 0 2px 4px rgba(11, 125, 86, .22), 0 10px 22px rgba(11, 125, 86, .26);
-      color: #fff;
-      font-size: 16px;
-      font-weight: 700;
-      letter-spacing: .03em;
-      text-decoration: none;
-    }
-
-    .shop-cta svg { width: 15px; height: 15px; }
-
-    .shop-cta:active { transform: translateY(1px); }
-
-    .shop-note-wrap {
-      margin-top: 16px;
-      padding-top: 13px;
-      border-top: 1px dashed #dbeae3;
-    }
-
-    .shop-note {
-      text-align: center;
-      font-size: 11.5px;
-      line-height: 1.6;
-      color: #8d9993;
-    }
-
     /* ===== 启动校验遮罩（加载中，期间完成网络波动检测） ===== */
     .boot-gate {
       position: fixed;
@@ -1190,58 +998,6 @@
       </section>
     </section>
 
-    <section class="shop-card" id="shopCard">
-      <button type="button" class="shop-head" id="buyToggle" aria-expanded="false" aria-controls="buyPanel">
-        <span class="shop-head-left">
-          <span class="shop-icon" aria-hidden="true">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-              <rect x="2.5" y="5.5" width="19" height="13" rx="2.5"></rect>
-              <path d="M2.5 10.5h19"></path>
-              <path d="M6.5 14.8h3.5"></path>
-            </svg>
-          </span>
-          <span class="shop-titles">
-            <span class="shop-kicker">卡密商店</span>
-            <span class="shop-title">购买卡密</span>
-          </span>
-        </span>
-        <svg class="shop-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <path d="M6 9l6 6 6-6"></path>
-        </svg>
-      </button>
-      <div class="shop-body" id="buyPanel">
-        <div class="shop-body-clip">
-          <div class="shop-body-content">
-            <div class="shop-price-row">
-              <div class="shop-price">
-                <span class="cur">¥</span>
-                <span class="num">13</span>
-                <span class="unit">元 / 张</span>
-              </div>
-              <span class="shop-tag">一卡一号</span>
-            </div>
-            <ul class="shop-perks">
-              <li>
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6L9 17l-5-5"></path></svg>
-                卡密自动对应柜号，无需手动输入号码
-              </li>
-              <li>
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6L9 17l-5-5"></path></svg>
-                查询成功即自动作废，每张仅限使用一次
-              </li>
-            </ul>
-            <a class="shop-cta" href="https://zmqf.shop/detail/hj5ufk" target="_blank" rel="noopener noreferrer">
-              <span>点我购买</span>
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h13"></path><path d="M13 6l6 6-6 6"></path></svg>
-            </a>
-            <div class="shop-note-wrap">
-              <p class="shop-note">如果您已在其他平台购买下单卡密，将无需再次购买</p>
-            </div>
-          </div>
-        </div>
-      </div>
-    </section>
-
 
   </main>
 
@@ -1300,7 +1056,6 @@
       var messageBox = document.getElementById('messageBox');
       var resultBox = document.getElementById('resultBox');
       var dataList = document.getElementById('dataList');
-      var shopCard = document.getElementById('shopCard');
       var globalNote = '';
       var autoVerifyTimer = null;
       var autoVerifySeq = 0;
@@ -1484,7 +1239,6 @@
 
       function renderResult(record) {
         hideMessage();
-        if (shopCard) shopCard.hidden = true;
         dataList.innerHTML = '';
         renderStatusBadges(record);
         appendGlobalNoteRow();
@@ -1952,7 +1706,6 @@
         keyInput.classList.remove('invalid');
         hideMessage();
         hideResult();
-        if (shopCard) shopCard.hidden = false;
         resetVerifyHint();
         updateQueryButton();
         keyInput.focus();
@@ -2115,15 +1868,6 @@
         checkMaintenance();
       });
 
-      // 购买卡密区域：卷帘门式展开/收起，箭头慢速翻转
-      var buyToggle = document.getElementById('buyToggle');
-      var buyPanel = document.getElementById('buyPanel');
-      if (buyToggle && buyPanel) {
-        buyToggle.addEventListener('click', function () {
-          var expanded = buyPanel.classList.toggle('open');
-          buyToggle.setAttribute('aria-expanded', expanded ? 'true' : 'false');
-        });
-      }
     })();
   </script>
 
