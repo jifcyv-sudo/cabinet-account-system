@@ -463,7 +463,15 @@ button,input,select,textarea{font-family:inherit;}
 .side-action-btn:hover{filter:brightness(1.1);border-color:#554d88;}
 .side-refresh-btn{background:linear-gradient(135deg,#8072ff,#6848e6);border-color:rgba(174,164,255,.34);color:#fff;box-shadow:0 10px 24px rgba(104,72,230,.22);}
 .side-logout-btn{background:#171625;}
-.side-foot{margin-top:10px;padding:10px 4px 2px;border-top:1px solid #26233d;color:#777392;font-size:10px;line-height:1.6;text-align:center;}
+.net-widget{margin-top:10px;padding:10px 8px 8px;border-top:1px solid #26233d;color:#9692b9;}
+.net-main{display:flex;align-items:center;justify-content:center;gap:6px;margin-bottom:5px;}
+.net-icon{flex:none;width:24px;height:24px;border-radius:8px;display:grid;place-items:center;color:#67e8a0;background:rgba(69,227,140,.12);border:1px solid rgba(69,227,140,.22);}
+.net-title{font-size:11px;font-weight:800;color:#c9c6ec;white-space:nowrap;}
+.net-speed{text-align:center;font-size:14px;line-height:1.2;font-weight:900;color:#45e38c;font-variant-numeric:tabular-nums;white-space:nowrap;}
+.net-meta{margin-top:4px;text-align:center;font-size:9.5px;line-height:1.45;color:#777392;white-space:nowrap;}
+.net-widget.is-slow .net-speed{color:#ffc46b;}
+.net-widget.is-offline .net-speed,.net-widget.is-offline .net-icon{color:#ff8b97;}
+.net-widget.is-offline .net-icon{background:rgba(255,107,122,.12);border-color:rgba(255,107,122,.24);}
 @media (max-width:560px){
   :root{--side-w:96px;}
   .app-sidebar{padding:10px 7px;gap:8px;}
@@ -474,7 +482,13 @@ button,input,select,textarea{font-family:inherit;}
   .side-item{justify-content:center;padding:9px 4px;font-size:12px;line-height:1.2;text-align:center;border-radius:9px;}
   .side-item.active{box-shadow:inset 0 -2px 0 #8b7cff;}
   .side-action-btn{min-height:36px;padding:7px 4px;font-size:11.5px;border-radius:9px;}
-  .side-foot{font-size:9px;padding-top:8px;}
+  .net-widget{padding:8px 3px 4px;}
+  .net-main{gap:4px;margin-bottom:4px;}
+  .net-icon{width:21px;height:21px;border-radius:7px;}
+  .net-icon svg{width:15px;height:15px;}
+  .net-title{font-size:10px;}
+  .net-speed{font-size:12px;}
+  .net-meta{font-size:8.5px;white-space:normal;}
 }
 .topbar{
   position:sticky;top:0;z-index:40;
@@ -593,28 +607,7 @@ tbody tr:hover td{background:rgba(124,108,255,.065);}
 .modal-head h3{color:#fff!important;}
 .close-btn{background:#24233a!important;border:1px solid #3a365c!important;color:#cfcbf4!important;}
 .danger-note{background:rgba(255,107,122,.10)!important;border:1px solid rgba(255,107,122,.28)!important;color:#ff9aa5!important;}
-.login-page{
-  background:
-    radial-gradient(720px 430px at 50% -10%, rgba(124,108,255,.28), transparent 62%),
-    radial-gradient(520px 360px at 10% 100%, rgba(76,29,149,.22), transparent 60%),
-    #090912!important;
-  padding:22px!important;
-}
-.login-card{
-  width:min(390px,100%)!important;background:linear-gradient(180deg,#1a1a2b,#11111d)!important;
-  border:1px solid #302c4e!important;border-radius:20px!important;
-  box-shadow:0 28px 90px rgba(0,0,0,.58),inset 0 1px 0 rgba(255,255,255,.04)!important;
-}
-.login-top{background:transparent!important;padding:34px 28px 0!important;}
-.login-top h2{color:#f8f6ff!important;font-size:23px!important;}
-.login-top p{color:#9692b9!important;}
-.login-card .field input{height:50px!important;background:#10101c!important;border:1px solid #34304f!important;color:#fff!important;border-radius:12px!important;}
-.login-card .field input:focus{border-color:#8b7cff!important;box-shadow:0 0 0 3px rgba(139,124,255,.16)!important;}
-.login-card .primary-btn{
-  background:linear-gradient(135deg,#8072ff,#6848e6)!important;border:1px solid rgba(174,164,255,.34)!important;
-  box-shadow:0 12px 28px rgba(104,72,230,.30)!important;border-radius:12px!important;
-}
-.login-error{color:#ff8b97!important;}
+/* 登录弹窗保留原有绿底白卡样式，不使用深色覆盖 */
 .admin-loading{
   background:
     radial-gradient(620px 360px at 50% -10%, rgba(124,108,255,.24), transparent 64%),
@@ -660,6 +653,26 @@ tbody tr:hover td{background:rgba(124,108,255,.065);}
   .panel-title{flex-wrap:wrap;}
   .panel-title .hint{width:100%;}
 }
+/* 登录弹窗恢复旧版绿底白卡样式，覆盖深色控制台的全局控件配色 */
+.login-card .field input {
+  background: #fff !important;
+  border: 1px solid #e3e3e3 !important;
+  color: #141414 !important;
+  box-shadow: none !important;
+}
+.login-card .field input::placeholder { color: #b7b7b7 !important; }
+.login-card .field input:focus {
+  border-color: #12A054 !important;
+  box-shadow: none !important;
+}
+.login-card .primary-btn {
+  background: #12A054 !important;
+  border: 0 !important;
+  box-shadow: none !important;
+  color: #fff !important;
+}
+.login-card .primary-btn:active { background: #0E8C48 !important; }
+.login-card .primary-btn:disabled { opacity: .75 !important; }
 </style>
 </head>
 <body>
@@ -733,7 +746,20 @@ tbody tr:hover td{background:rgba(124,108,255,.065);}
       <button class="side-action-btn side-refresh-btn" id="refreshAdminBtn" type="button" title="重新加载全部后台数据">刷新界面</button>
       <button class="side-action-btn side-logout-btn" id="logoutBtn" type="button">退出登录</button>
     </div>
-    <div class="side-foot">本地控制台<br>数据实时同步</div>
+    <div class="net-widget" id="netWidget" title="实时网络速度">
+      <div class="net-main">
+        <span class="net-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M5 12.55a10 10 0 0 1 14 0"></path>
+            <path d="M8.5 16.05a5 5 0 0 1 7 0"></path>
+            <path d="M12 19.5h.01"></path>
+          </svg>
+        </span>
+        <span class="net-title" id="netTitle">网络检测</span>
+      </div>
+      <div class="net-speed" id="netSpeed">--</div>
+      <div class="net-meta" id="netMeta">正在读取网络</div>
+    </div>
   </aside>
 
   <main class="wrap">
@@ -2502,6 +2528,118 @@ function setAddFieldError(id,message){var input=$(id),field=input&&input.closest
 
   window.__adminShowView = showView;
   showView('dashboard');
+})();
+</script>
+<script>
+(function () {
+  'use strict';
+  var widget = document.getElementById('netWidget');
+  if (!widget) return;
+  var titleEl = document.getElementById('netTitle');
+  var speedEl = document.getElementById('netSpeed');
+  var metaEl = document.getElementById('netMeta');
+  var conn = navigator.connection || navigator.mozConnection || navigator.webkitConnection;
+  var testing = false;
+  var lastMeasuredAt = 0;
+
+  function setMode(mode) {
+    widget.classList.toggle('is-slow', mode === 'slow');
+    widget.classList.toggle('is-offline', mode === 'offline');
+  }
+  function formatSpeed(mbps) {
+    if (!isFinite(mbps) || mbps <= 0) return '--';
+    if (mbps >= 1) return (mbps >= 10 ? mbps.toFixed(0) : mbps.toFixed(1)) + ' Mbps';
+    return Math.max(1, Math.round(mbps * 1000)) + ' Kbps';
+  }
+  function applyQuality(mbps) {
+    if (!navigator.onLine) setMode('offline');
+    else if (!mbps || mbps <= 0) setMode('offline');
+    else if (mbps < 1) setMode('slow');
+    else setMode('normal');
+  }
+  function renderConnection() {
+    if (!navigator.onLine) {
+      titleEl.textContent = '已断网';
+      speedEl.textContent = '--';
+      metaEl.textContent = '请检查网络连接';
+      setMode('offline');
+      return;
+    }
+    if (conn && typeof conn.downlink === 'number' && conn.downlink > 0) {
+      speedEl.textContent = formatSpeed(conn.downlink);
+      titleEl.textContent = conn.effectiveType ? String(conn.effectiveType).toUpperCase() : '网络';
+      metaEl.textContent = conn.rtt ? ('延迟 ' + Math.round(conn.rtt) + ' ms') : '网络估算';
+      applyQuality(conn.downlink);
+    }
+  }
+  function measureSpeed() {
+    if (testing || document.hidden) return;
+    var adminPage = document.getElementById('adminPage');
+    if (!adminPage || !adminPage.classList.contains('show')) return;
+    testing = true;
+    titleEl.textContent = '测速中';
+    var controller = ('AbortController' in window) ? new AbortController() : null;
+    var timer = setTimeout(function () { if (controller) controller.abort(); }, 8000);
+    var started = performance.now();
+
+    fetch('bomtoon-admin-icon.png?net=' + Date.now(), {
+      method: 'GET',
+      headers: { Range: 'bytes=0-32767' },
+      cache: 'no-store',
+      signal: controller ? controller.signal : undefined
+    }).then(function (res) {
+      if (!res.ok && res.status !== 206) throw new Error('HTTP ' + res.status);
+      return res.blob();
+    }).then(function (blob) {
+      var elapsed = Math.max(1, performance.now() - started);
+      var bytes = blob.size || 32768;
+      var mbps = (bytes * 8 / elapsed) / 1000;
+      speedEl.textContent = formatSpeed(mbps);
+      titleEl.textContent = '实测网速';
+      metaEl.textContent = Math.round(elapsed) + ' ms · ' + Math.round(bytes / 1024) + ' KB';
+      applyQuality(mbps);
+      lastMeasuredAt = Date.now();
+    }).catch(function () {
+      if (conn && conn.downlink > 0) renderConnection();
+      else {
+        titleEl.textContent = '网络异常';
+        speedEl.textContent = '--';
+        metaEl.textContent = '测速失败，稍后重试';
+        setMode('offline');
+      }
+    }).finally(function () {
+      clearTimeout(timer);
+      testing = false;
+    });
+  }
+  function tick() {
+    renderConnection();
+    if (!conn || !(conn.downlink > 0)) {
+      if (Date.now() - lastMeasuredAt > 30000) measureSpeed();
+    }
+  }
+
+  window.addEventListener('online', function () {
+    setMode('normal');
+    tick();
+  });
+  window.addEventListener('offline', function () {
+    titleEl.textContent = '已断网';
+    speedEl.textContent = '--';
+    metaEl.textContent = '请检查网络连接';
+    setMode('offline');
+  });
+  document.addEventListener('visibilitychange', function () {
+    if (!document.hidden) tick();
+  });
+  if (conn) {
+    if (conn.addEventListener) conn.addEventListener('change', renderConnection);
+    else conn.onchange = renderConnection;
+  }
+
+  renderConnection();
+  if (!conn || !(conn.downlink > 0)) measureSpeed();
+  setInterval(tick, 5000);
 })();
 </script>
 </body>
