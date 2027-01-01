@@ -993,10 +993,55 @@
       cursor: pointer;
     }
     .appeal-cancel { background: #f2f2f2; color: #333; border: 1px solid #cccccc; }
-    .appeal-submit { background: #c62828; color: #fff; border: 1px solid #b71c1c; }
-    .appeal-submit:disabled { opacity: .6; }
+    .appeal-submit { background: #16a34a; color: #fff; border: 1px solid #15803d; }
+    .appeal-submit:disabled { opacity: .65; }
     .appeal-msg { margin-top: 10px; font-size: 12.5px; line-height: 1.6; color: #b3261e; }
     .appeal-msg.ok { color: #157347; }
+
+    .appeal-done-card { text-align: center; }
+    .appeal-check {
+      width: 42px;
+      height: 42px;
+      margin: 0 0 14px;
+      display: flex;
+      justify-content: flex-start;
+    }
+    .appeal-check svg { width: 42px; height: 42px; overflow: visible; }
+    .check-circle {
+      fill: none;
+      stroke: #16a34a;
+      stroke-width: 2.5;
+      stroke-dasharray: 151;
+      stroke-dashoffset: 151;
+      animation: checkCircleDraw .55s ease-out forwards;
+    }
+    .check-mark {
+      fill: none;
+      stroke: #16a34a;
+      stroke-width: 3.2;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+      stroke-dasharray: 42;
+      stroke-dashoffset: 42;
+      animation: checkMarkDraw .28s .45s ease-out forwards;
+    }
+    @keyframes checkCircleDraw { to { stroke-dashoffset: 0; } }
+    @keyframes checkMarkDraw { to { stroke-dashoffset: 0; } }
+    .appeal-done-text { font-size: 15px; line-height: 1.75; color: #222; }
+    .appeal-wait { margin-top: 8px; font-size: 12px; line-height: 1.6; color: #777; }
+    .appeal-return {
+      display: block;
+      width: 140px;
+      margin: 18px auto 0;
+      padding: 10px 14px;
+      font-size: 14px;
+      color: #fff;
+      background: #16a34a;
+      border: 1px solid #15803d;
+      border-radius: 3px;
+      cursor: pointer;
+    }
+    .appeal-return:active { background: #15803d; }
 
   </style>
 </head>
@@ -2042,16 +2087,28 @@
       </div>
     </div>
     <div class="appeal-sheet" id="appealSheet" hidden>
-      <div class="appeal-card">
+      <div class="appeal-card" id="appealFormCard">
         <h3>提交申诉</h3>
         <p class="appeal-sub">请勿发送包含骂人等词汇。写清当时的情况即可，系统会立即处理。</p>
         <textarea id="appealText" maxlength="500" placeholder="请输入内容"></textarea>
         <div class="appeal-count"><span id="appealCount">0</span>/500</div>
         <div class="appeal-actions">
           <button type="button" class="appeal-cancel" id="appealCancel">取消</button>
-          <button type="button" class="appeal-submit" id="appealSubmit">提交申诉</button>
+          <button type="button" class="appeal-submit" id="appealSubmit">提交</button>
         </div>
         <p class="appeal-msg" id="appealMsg"></p>
+      </div>
+
+      <div class="appeal-card appeal-done-card" id="appealDoneCard" hidden>
+        <div class="appeal-check" aria-hidden="true">
+          <svg viewBox="0 0 52 52">
+            <circle class="check-circle" cx="26" cy="26" r="24"></circle>
+            <path class="check-mark" d="M15.5 27.2l6.8 6.8 14.8-16.2"></path>
+          </svg>
+        </div>
+        <p class="appeal-done-text" id="appealDoneText">您的提交证据已发送，等待处理</p>
+        <p class="appeal-wait" id="appealWaitText">正在实时查询处理结果，请勿关闭页面</p>
+        <button type="button" class="appeal-return" id="appealReturn">返回</button>
       </div>
     </div>
   </div>
@@ -3303,17 +3360,61 @@
 
       // ===== 封禁申诉：由管理员端的机器人审核，通过后本页 1.5 秒内自动恢复 =====
       var appealCode = '';
+      var appealWaiting = false;
+
+      function showAppealForm() {
+        var form = el('appealFormCard');
+        var done = el('appealDoneCard');
+        if (form) form.hidden = false;
+        if (done) done.hidden = true;
+      }
+
+      function showAppealDone() {
+        var form = el('appealFormCard');
+        var done = el('appealDoneCard');
+        if (form) form.hidden = true;
+        if (done) done.hidden = false;
+        var title = el('appealDoneText');
+        var wait = el('appealWaitText');
+        if (title) title.textContent = '您的提交证据已发送，等待处理';
+        if (wait) wait.textContent = '正在实时查询处理结果，请勿关闭页面';
+      }
 
       function appealOpenSheet() {
         if (el('appealSheet')) el('appealSheet').hidden = false;
+        if (appealWaiting) {
+          showAppealDone();
+          startAppealWatch();
+          return;
+        }
+
+        showAppealForm();
         if (el('appealText')) el('appealText').disabled = false;
         var t = el('appealText');
         if (t) { t.focus(); }
         if (el('appealMsg')) { el('appealMsg').textContent = ''; el('appealMsg').className = 'appeal-msg'; }
+
+        // 刷新页面后再打开申诉，也能接上之前的待处理状态
+        banRpc('appeal_status', { p_fp: deviceFP() }).then(function (d) {
+          if (!d || !d.status) return;
+          if (d.status === 'pending') {
+            appealWaiting = true;
+            showAppealDone();
+            startAppealWatch();
+          } else if (d.status === 'rejected') {
+            appealTip('', '上次申诉未通过：' + (d.note || '不符合解封条件') + '。可修改内容后重新提交。');
+          }
+        }).catch(function () {});
       }
 
       function appealCloseSheet() {
         if (el('appealSheet')) el('appealSheet').hidden = true;
+        stopAppealWatch();
+      }
+
+      function appealReturn() {
+        if (el('appealSheet')) el('appealSheet').hidden = true;
+        stopAppealWatch();
       }
 
       var PROFANE = ['傻逼','煞笔','沙比','智障','脑残','废物','垃圾','恶心','滚蛋','妈的','他妈的','操你','狗东西','畜生','骗子','破系统','狗管理','去死','妈的个','mdzz'];
@@ -3330,8 +3431,8 @@
       function setAppealBtn(state) {
         var btn = el('appealSubmit');
         if (!btn) return;
-        if (state === 'busy') { btn.disabled = true; btn.textContent = '审核中…'; }
-        else { btn.disabled = false; btn.textContent = '提交申诉'; }
+        if (state === 'busy') { btn.disabled = true; btn.textContent = '提交中…'; }
+        else { btn.disabled = false; btn.textContent = '提交'; }
       }
 
       function appealTip(cls, text) {
@@ -3341,31 +3442,38 @@
         msg.textContent = text;
       }
 
-      // 等待审核结果：每 2 秒查一次，驳回就恢复按钮允许重新提交
+      // 等待审核结果：每 1.5 秒查一次，通过后自动刷新，驳回后回到表单允许重新提交
+      function pollAppealStatus() {
+        banRpc('appeal_status', { p_fp: deviceFP() }).then(function (d) {
+          if (!d || !d.status) return;
+          if (d.status === 'pending') return;
+
+          if (d.status === 'approved') {
+            stopAppealWatch();
+            appealWaiting = false;
+            var doneText = el('appealDoneText');
+            var waitText = el('appealWaitText');
+            if (doneText) doneText.textContent = '申诉已通过，设备已解封';
+            if (waitText) waitText.textContent = '页面即将自动恢复';
+            setTimeout(function () { try { location.reload(); } catch (e) {} }, 1200);
+            return;
+          }
+
+          if (d.status === 'rejected') {
+            stopAppealWatch();
+            appealWaiting = false;
+            showAppealForm();
+            if (el('appealText')) el('appealText').disabled = false;
+            setAppealBtn('idle');
+            appealTip('', '申诉未通过：' + (d.note || '不符合解封条件') + '。可修改内容后重新提交。');
+          }
+        }).catch(function () {});
+      }
+
       function startAppealWatch() {
         if (appealWatch) return;
-        var tries = 0;
-        appealWatch = setInterval(function () {
-          tries++;
-          if (tries > 90) { stopAppealWatch(); setAppealBtn('idle'); appealTip('', '审核超时，可重新提交。'); return; }
-          banRpc('appeal_status', { p_fp: deviceFP() }).then(function (d) {
-            if (!d) return;
-            if (d.status === 'pending') return;                       // 还没出结果
-            if (d.status === 'approved') {
-              stopAppealWatch();
-              setAppealBtn('busy');
-              el('appealSubmit').textContent = '已通过';
-              appealTip('ok', '申诉已通过，设备已解封，本页即将自动恢复。');
-              setTimeout(function () { try { location.reload(); } catch (e) {} }, 1200);
-              return;
-            }
-            if (d.status === 'rejected') {
-              stopAppealWatch();
-              setAppealBtn('idle');                                   // 恢复按钮，允许重新提交
-              appealTip('', '申诉未通过：' + (d.note || '不符合解封条件') + '。可修改内容后重新提交。');
-            }
-          }).catch(function () {});
-        }, 2000);
+        pollAppealStatus();
+        appealWatch = setInterval(pollAppealStatus, 1500);
       }
 
       function stopAppealWatch() {
@@ -3413,15 +3521,17 @@
           .then(function (d) {
             appealBusy = false;
             if (d && d.ok) {
-              el('appealText').disabled = true;
-              appealTip('ok', '已提交，系统正在审核，结果会在这里提示。');
+              appealWaiting = true;
+              if (el('appealText')) el('appealText').disabled = true;
+              showAppealDone();
               startAppealWatch();
               return;
             }
             var err = (d && d.error) || 'unknown';
             if (err === 'pending') {
-              el('appealText').disabled = true;
-              appealTip('ok', '已有一条申诉在处理中，请等待结果。');
+              appealWaiting = true;
+              if (el('appealText')) el('appealText').disabled = true;
+              showAppealDone();
               startAppealWatch();
               return;
             }
@@ -3437,9 +3547,10 @@
       }
 
       function bindAppeal() {
-        var open = el('appealOpen'), close = el('appealCancel'), send = el('appealSubmit'), t = el('appealText');
+        var open = el('appealOpen'), close = el('appealCancel'), send = el('appealSubmit'), back = el('appealReturn'), t = el('appealText');
         if (open) open.addEventListener('click', function (e) { e.preventDefault(); appealOpenSheet(); });
         if (close) close.addEventListener('click', function (e) { e.preventDefault(); appealCloseSheet(); });
+        if (back) back.addEventListener('click', function (e) { e.preventDefault(); appealReturn(); });
         if (send) send.addEventListener('click', function (e) { e.preventDefault(); appealSubmit(); });
         if (t) t.addEventListener('input', function () {
           var c = el('appealCount');
