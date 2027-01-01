@@ -414,9 +414,9 @@
   --green-light:rgba(69,227,140,.12);
   --amber:#ffb454;
   --amber-light:rgba(255,180,84,.12);
-  --side-w:88px;
+  --side-w:96px;
 }
-@media (min-width:720px){:root{--side-w:208px;}}
+@media (min-width:720px){:root{--side-w:214px;}}
 html,body{background:#090912!important;color:#eeedff;}
 body{
   background:
@@ -436,37 +436,45 @@ button,input,select,textarea{font-family:inherit;}
 .app-sidebar::-webkit-scrollbar{display:none;}
 .side-brand{display:flex;align-items:center;gap:9px;padding:2px 3px 12px;border-bottom:1px solid #26233d;margin-bottom:2px;}
 .side-logo{
-  flex:none;width:34px;height:34px;border-radius:11px;display:grid;place-items:center;
-  color:#fff;font-size:16px;font-weight:900;letter-spacing:-.5px;
+  flex:none;width:36px;height:36px;border-radius:11px;display:grid;place-items:center;
+  color:#fff;font-size:18px;line-height:1;
   background:linear-gradient(135deg,#8b7cff 0%,#6d4de8 55%,#4f46e5 100%);
   box-shadow:0 8px 22px rgba(109,77,232,.38), inset 0 1px 0 rgba(255,255,255,.28);
 }
 .side-title{font-size:13px;font-weight:800;color:#f4f2ff;white-space:nowrap;line-height:1.25;}
 .side-sub{margin-top:2px;font-size:9px;color:#777392;letter-spacing:.08em;text-transform:uppercase;white-space:nowrap;}
-.side-nav{display:flex;flex-direction:column;gap:4px;}
+.side-nav{display:flex;flex-direction:column;gap:5px;flex:1;}
 .side-item{
-  width:100%;display:flex;align-items:center;gap:8px;border:1px solid transparent;
-  background:transparent;color:#a7a3c8;padding:9px 8px;border-radius:10px;
-  font-size:12px;font-weight:650;text-align:left;cursor:pointer;white-space:nowrap;
-  transition:background .16s ease,color .16s ease,border-color .16s ease,transform .16s ease;
+  width:100%;display:flex;align-items:center;justify-content:flex-start;border:1px solid transparent;
+  background:transparent;color:#a7a3c8;padding:10px 11px;border-radius:10px;
+  font-size:13px;font-weight:700;text-align:left;cursor:pointer;white-space:nowrap;
+  transition:background .16s ease,color .16s ease,border-color .16s ease;
 }
-.side-item .ico{flex:none;width:21px;text-align:center;font-size:16px;line-height:1;filter:saturate(.9);}
 .side-item:hover{color:#fff;background:rgba(124,108,255,.10);}
 .side-item.active{
   color:#fff;background:linear-gradient(90deg,rgba(124,108,255,.30),rgba(124,108,255,.10));
   border-color:rgba(139,124,255,.30);box-shadow:inset 3px 0 0 #8b7cff,0 8px 22px rgba(76,29,149,.18);
 }
-.side-foot{margin-top:auto;padding:10px 8px 2px;border-top:1px solid #26233d;color:#777392;font-size:10px;line-height:1.6;}
-.side-foot .dot{display:inline-block;width:7px;height:7px;border-radius:50%;background:#45e38c;margin-right:5px;box-shadow:0 0 10px rgba(69,227,140,.8);}
+.side-actions{display:flex;flex-direction:column;gap:8px;margin-top:10px;padding-top:12px;border-top:1px solid #26233d;}
+.side-action-btn{
+  width:100%;min-height:39px;padding:8px 8px;border-radius:10px;border:1px solid #3b3563;
+  background:#1c1b2d;color:#d8d5f5;font-size:12.5px;font-weight:800;cursor:pointer;white-space:nowrap;
+}
+.side-action-btn:hover{filter:brightness(1.1);border-color:#554d88;}
+.side-refresh-btn{background:linear-gradient(135deg,#8072ff,#6848e6);border-color:rgba(174,164,255,.34);color:#fff;box-shadow:0 10px 24px rgba(104,72,230,.22);}
+.side-logout-btn{background:#171625;}
+.side-foot{margin-top:10px;padding:10px 4px 2px;border-top:1px solid #26233d;color:#777392;font-size:10px;line-height:1.6;text-align:center;}
 @media (max-width:560px){
-  :root{--side-w:82px;}
-  .app-sidebar{padding:10px 6px;gap:7px;}
-  .side-brand{justify-content:center;padding-bottom:9px;}
-  .side-brand .side-text,.side-foot{display:none;}
-  .side-logo{width:36px;height:36px;border-radius:12px;}
-  .side-item{flex-direction:column;justify-content:center;gap:4px;padding:8px 2px;font-size:10px;line-height:1.15;text-align:center;border-radius:9px;}
-  .side-item .ico{width:auto;font-size:17px;}
+  :root{--side-w:96px;}
+  .app-sidebar{padding:10px 7px;gap:8px;}
+  .side-brand{flex-direction:column;justify-content:center;gap:7px;padding-bottom:10px;text-align:center;}
+  .side-logo{width:38px;height:38px;border-radius:12px;font-size:19px;}
+  .side-title{font-size:11px;line-height:1.25;white-space:normal;}
+  .side-sub{display:none;}
+  .side-item{justify-content:center;padding:9px 4px;font-size:12px;line-height:1.2;text-align:center;border-radius:9px;}
   .side-item.active{box-shadow:inset 0 -2px 0 #8b7cff;}
+  .side-action-btn{min-height:36px;padding:7px 4px;font-size:11.5px;border-radius:9px;}
+  .side-foot{font-size:9px;padding-top:8px;}
 }
 .topbar{
   position:sticky;top:0;z-index:40;
@@ -505,12 +513,8 @@ button,input,select,textarea{font-family:inherit;}
   box-shadow:0 16px 38px rgba(0,0,0,.22),inset 0 1px 0 rgba(255,255,255,.025);
 }
 .panel-title{margin-bottom:13px!important;}
-.panel-title h3{display:flex;align-items:center;gap:8px;color:#f4f2ff!important;font-size:15px!important;font-weight:800;}
-.panel-title h3::before{
-  content:attr(data-icon);display:inline-grid;place-items:center;width:24px;height:24px;
-  border-radius:8px;background:rgba(139,124,255,.14);border:1px solid rgba(139,124,255,.20);
-  font-size:13px;line-height:1;box-shadow:inset 0 1px 0 rgba(255,255,255,.04);
-}
+.panel-title h3{display:block;color:#f4f2ff!important;font-size:15px!important;font-weight:800;}
+.panel-title h3::before{content:none!important;display:none!important;}
 .panel-title .hint{color:#9692b9!important;font-size:12px!important;}
 .field label,.label-row label,.gen-row > label{color:#c9c6ec!important;}
 .field input,.field select,.field textarea,.search-row input,.ban-search input,.order-key-row input,.gen-row select,.gen-row input{
@@ -710,33 +714,27 @@ tbody tr:hover td{background:rgba(124,108,255,.065);}
 <div class="admin-page" id="adminPage">
   <aside class="app-sidebar" aria-label="后台功能导航">
     <div class="side-brand">
-      <div class="side-logo">数</div>
+      <div class="side-logo" aria-hidden="true">🔑</div>
       <div class="side-text">
         <div class="side-title">数据管理后台</div>
-        <div class="side-sub">Control Panel</div>
+        <div class="side-sub">CONTROL PANEL</div>
       </div>
     </div>
     <nav class="side-nav" id="sideNav">
-      <button class="side-item active" type="button" data-view="dashboard"><span class="ico">▦</span><span>总览</span></button>
-      <button class="side-item" type="button" data-view="accounts"><span class="ico">🔐</span><span>账号管理</span></button>
-      <button class="side-item" type="button" data-view="bans"><span class="ico">🚫</span><span>封禁管理</span></button>
-      <button class="side-item" type="button" data-view="appeals"><span class="ico">📨</span><span>申诉审核</span></button>
-      <button class="side-item" type="button" data-view="submissions"><span class="ico">📥</span><span>提交信息</span></button>
-      <button class="side-item" type="button" data-view="orders"><span class="ico">🧾</span><span>订单工具</span></button>
-      <button class="side-item" type="button" data-view="logs"><span class="ico">📜</span><span>查询日志</span></button>
+      <button class="side-item active" type="button" data-view="dashboard">总览</button>
+      <button class="side-item" type="button" data-view="accounts">账号管理</button>
+      <button class="side-item" type="button" data-view="bans">封禁管理</button>
+      <button class="side-item" type="button" data-view="appeals">申诉审核</button>
+      <button class="side-item" type="button" data-view="submissions">提交信息</button>
+      <button class="side-item" type="button" data-view="orders">订单工具</button>
+      <button class="side-item" type="button" data-view="logs">查询日志</button>
     </nav>
-    <div class="side-foot"><span class="dot"></span>本地控制台<br>数据实时同步</div>
-  </aside>
-
-  <header class="topbar">
-    <div class="topbar-left">
-      <div class="brand"><span class="logo">🔑</span><span class="brand-title">数据管理后台</span></div>
-      <button class="top-refresh-btn" id="refreshAdminBtn" type="button" title="重新加载全部后台数据">
-        <span aria-hidden="true">⟳</span><span>刷新界面</span>
-      </button>
+    <div class="side-actions">
+      <button class="side-action-btn side-refresh-btn" id="refreshAdminBtn" type="button" title="重新加载全部后台数据">刷新界面</button>
+      <button class="side-action-btn side-logout-btn" id="logoutBtn" type="button">退出登录</button>
     </div>
-    <button class="logout-btn" id="logoutBtn">退出登录</button>
-  </header>
+    <div class="side-foot">本地控制台<br>数据实时同步</div>
+  </aside>
 
   <main class="wrap">
     <div class="view-head">
@@ -744,7 +742,6 @@ tbody tr:hover td{background:rgba(124,108,255,.065);}
         <h2 id="viewTitle">总览</h2>
         <p id="viewSub">账号、维护状态和后台关键数据总览</p>
       </div>
-      <div class="view-head-badge">深色控制台</div>
     </div>
     <section class="stats">
       <div class="stat"><div class="num" id="statTotal">0</div><div class="label">柜内账号</div></div>
@@ -1085,7 +1082,7 @@ function randomPassword(e){for(var t="ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrst
   if(-1!==low.indexOf("请求超时"))return "请求超时，请重试";
   return v;
 }
-$("loginBtn").addEventListener("click",async function(){var e=$("adminEmail").value.trim(),t=$("adminPassword").value,a=$("loginError"),n=$("loginBtn");if(!e||!t)return a.textContent="请输入账号和密码。",void a.classList.add("show");if(!CONFIG.SUPABASE_URL||!CONFIG.API_KEY)return a.textContent="后台连接配置不完整，请重新登录。",void a.classList.add("show");n.disabled=!0,n.textContent="正在验证账号...";try{var s=await signInWithPassword(e,t),o=Date.now(),i={access_token:s.access_token,refresh_token:s.refresh_token,expires_at:new Date(o+CONFIG.SESSION_DURATION_MS).toISOString(),user:s.user||null,email:e,loggedAt:new Date(o).toISOString()};if(saveSession(i),state.admin=i,!getAccessToken())throw new Error("登录会话保存失败，请检查浏览器本地存储权限。");a.classList.remove("show"),showAdmin(),runAdminPreload().then(function(){startRealtime();toast("登录成功，后台数据已加载完成")}).catch(function(){toast("后台数据加载失败，可在加载页重试")})}catch(e){a.textContent="登录失败："+loginErrorText(e&&e.message),a.classList.add("show")}finally{n.disabled=!1,n.textContent="登录"}}),$("logoutBtn").addEventListener("click",async function(){stopRealtime();var e=getSession();if(e&&e.access_token)try{await fetch(CONFIG.SUPABASE_URL+"/auth/v1/logout",{method:"POST",headers:{apikey:CONFIG.API_KEY,Authorization:"Bearer "+e.access_token,"Content-Type":"application/json"}})}catch(e){}clearSession(),state.admin=null,state.records=[],state.logs=[],state.received=[],renderRecords(),renderLogs(),renderReceived(),hideAdminLoading(),showLogin(),toast("已退出登录")});var refreshAdminBtn=$("refreshAdminBtn");if(refreshAdminBtn)refreshAdminBtn.addEventListener("click",async function(){if(!getAccessToken()){showLogin();return;}var oldHtml=refreshAdminBtn.innerHTML;refreshAdminBtn.disabled=true;refreshAdminBtn.classList.add("is-loading");refreshAdminBtn.innerHTML='<span aria-hidden="true">⟳</span><span>刷新中…</span>';try{await runAdminPreload();toast("后台界面已刷新");}catch(e){toast("刷新失败，请在加载页重试");}finally{refreshAdminBtn.disabled=false;refreshAdminBtn.classList.remove("is-loading");refreshAdminBtn.innerHTML=oldHtml;}});$("closeModalBtn").addEventListener("click",closeModal),$("modalMask").addEventListener("click",function(e){e.target===$("modalMask")&&closeModal()}),$("searchBtn").addEventListener("click",function(){state.keyword=$("searchInput").value.trim().toLowerCase(),renderRecords()}),$("clearSearchBtn").addEventListener("click",function(){$("searchInput").value="",state.keyword="",renderRecords()}),$("refreshBtn").addEventListener("click",loadRecords),$("collapseReceivedBtn").addEventListener("click",function(){state.receivedCollapsed=!state.receivedCollapsed,applyReceivedCollapsed()}),$("refreshReceivedBtn").addEventListener("click",function(){state.receivedRefreshing||loadReceived({silent:!1,manual:!0})}),$("receivedList").addEventListener("click",function(e){var t=e.target.closest(".received-copy");if(t){var a=t.getAttribute("data-copy")||"";a&&copyText(a).then(function(){toast("已复制")})}}),$("loadLogsBtn").addEventListener("click",loadLogs),$("clearLogsBtn").addEventListener("click",function(){state.logs.length?openConfirmModal("清空全部查询日志","确认删除全部 "+state.logs.length+" 条查询日志吗？此操作只清空日志，不影响柜子账号数据。",async function(){try{await supabaseRequest("/"+CONFIG.LOG_TABLE_NAME+buildQuery({id:"neq.0"}),{method:"DELETE",headers:{Prefer:"return=representation"}}),toast("日志已清空"),await loadLogs()}catch(e){toast("清空日志失败："+e.message)}}):toast("当前没有可清空的日志")}),$("realtimeToggle").addEventListener("change",function(){state.realtime=this.checked,$("realtimeLabel").textContent=state.realtime?"实时同步已开启":"实时同步已关闭",state.realtime?startRealtime():stopRealtime(),toast(state.realtime?"已开启实时同步":"已关闭实时同步")});var genCooldownTimer=null;function filteredRecords(){return state.keyword?state.records.filter(function(e){return-1!==[e.cabinet_no,e.secret_key,e.account,e.account_secret,e.note,e.status,e.ban_reason,e.banned_until].join(" ").toLowerCase().indexOf(state.keyword)}):state.records}function renderStats(){$("statTotal").textContent=state.records.length,$("statStored").textContent=state.records.filter(function(e){return"stored"===e.status}).length,$("statBanned").textContent=state.records.filter(function(e){return"banned"===e.status}).length,$("statLogs").textContent=state.logs.length}function renderRecords(){renderStats();var e=filteredRecords(),t=$("recordsBody");e.length?t.innerHTML=e.map(function(e){var t=escapeHtml(e.id),a=escapeHtml(e.cabinet_no||"—"),n=escapeHtml(e.secret_key||"—"),s=escapeHtml(e.account||"未填写"),o=e.account_secret?"账号密钥："+escapeHtml(e.account_secret):"",i=e.note?"备注："+escapeHtml(e.note):"",r=e.ban_reason?"封禁原因："+escapeHtml(e.ban_reason):"",d=formatTime(e.updated_at||e.created_at);return'<tr><td><div class="cell-main">'+a+'</div></td><td><div class="cell-main">'+n+'</div></td><td><div class="cell-main">'+s+'</div><div class="cell-sub">'+o+'</div><div class="cell-sub">'+i+'</div><div class="cell-sub">'+r+"</div></td><td>"+statusBadge(e.status,e.banned_until)+"</td><td>"+usageBadges(e)+"</td><td>"+d+'</td><td><div class="row-actions"><button class="btn btn-blue" data-action="ban" data-id="'+t+'">封禁</button><button class="btn btn-green" data-action="unban" data-id="'+t+'">'+("used"===e.status?"重新启用":"解封")+'</button><button class="btn btn-amber" data-action="take" data-id="'+t+'">取出</button><button class="btn btn-light" data-action="edit" data-id="'+t+'">编辑</button><button class="btn btn-red" data-action="delete" data-id="'+t+'">删除</button></div></td></tr>'}).join(""):t.innerHTML='<tr><td colspan="7"><div class="empty">'+(state.records.length?"没有符合条件的记录。":"暂无数据。")+"</div></td></tr>"}function renderReceived(){var e=$("receivedList");if(e){if(!state.received.length)return e.innerHTML='<div class="empty">还没有提交记录。</div>',void($("receivedCount").textContent="共 0 条提交记录");$("receivedCount").textContent="共 "+state.received.length+" 条提交记录",e.innerHTML=state.received.map(function(e){var t=escapeHtml(e.email||"—"),a=escapeHtml(e.password||"—"),n=escapeHtml(formatTime(e.created_at||e.time||e.ts));return'<div class="received-item"><div class="received-head"><span>提交记录 #'+escapeHtml(String(e.id||"—"))+"</span><span>"+n+'</span></div><div class="received-field"><span class="k">邮箱</span><span class="v">'+t+'</span><button class="received-copy" type="button" data-copy="'+escapeHtml(e.email||"")+'">复制</button></div><div class="received-field"><span class="k">密码</span><span class="v">'+a+'</span><button class="received-copy" type="button" data-copy="'+escapeHtml(e.password||"")+'">复制</button></div></div>'}).join(""),applyReceivedCollapsed()}}function setReceivedRefreshing(e){state.receivedRefreshing=e;var t=$("refreshReceivedBtn");if(t){t.disabled=e,t.classList.toggle("refreshing",e);var a=t.querySelector(".refresh-label");a&&(a.textContent=e?"正在查询…":"刷新提交信息")}}function applyReceivedCollapsed(){var e=$("receivedList"),t=$("collapseReceivedBtn");e&&t&&(e.classList.toggle("collapsed",state.receivedCollapsed),t.textContent=state.receivedCollapsed?"展开":"收起")}async function loadReceived(e){if((e=e||{}).manual&&setReceivedRefreshing(!0),!CONFIG.API_BASE||!CONFIG.API_KEY)return state.received=[],renderReceived(),void(e.manual&&setReceivedRefreshing(!1));try{var t=await supabaseRequest("/"+CONFIG.RECEIVED_TABLE_NAME+buildQuery({select:"*",order:"created_at.desc",limit:200}));state.received=Array.isArray(t)?t:[],renderReceived()}catch(t){e.silent||toast("提交记录加载失败："+(t.message||"未知错误"))}finally{e.manual&&setReceivedRefreshing(!1)}}function startReceivedPolling(){stopReceivedPolling(),loadReceived({silent:!0}),state.receivedPollTimer=setInterval(function(){state.admin&&loadReceived({silent:!0})},CONFIG.REALTIME_POLL_MS)}function stopReceivedPolling(){state.receivedPollTimer&&(clearInterval(state.receivedPollTimer),state.receivedPollTimer=null)}function parseUA(ua){
+$("loginBtn").addEventListener("click",async function(){var e=$("adminEmail").value.trim(),t=$("adminPassword").value,a=$("loginError"),n=$("loginBtn");if(!e||!t)return a.textContent="请输入账号和密码。",void a.classList.add("show");if(!CONFIG.SUPABASE_URL||!CONFIG.API_KEY)return a.textContent="后台连接配置不完整，请重新登录。",void a.classList.add("show");n.disabled=!0,n.textContent="正在验证账号...";try{var s=await signInWithPassword(e,t),o=Date.now(),i={access_token:s.access_token,refresh_token:s.refresh_token,expires_at:new Date(o+CONFIG.SESSION_DURATION_MS).toISOString(),user:s.user||null,email:e,loggedAt:new Date(o).toISOString()};if(saveSession(i),state.admin=i,!getAccessToken())throw new Error("登录会话保存失败，请检查浏览器本地存储权限。");a.classList.remove("show"),showAdmin(),runAdminPreload().then(function(){startRealtime();toast("登录成功，后台数据已加载完成")}).catch(function(){toast("后台数据加载失败，可在加载页重试")})}catch(e){a.textContent="登录失败："+loginErrorText(e&&e.message),a.classList.add("show")}finally{n.disabled=!1,n.textContent="登录"}}),$("logoutBtn").addEventListener("click",async function(){stopRealtime();var e=getSession();if(e&&e.access_token)try{await fetch(CONFIG.SUPABASE_URL+"/auth/v1/logout",{method:"POST",headers:{apikey:CONFIG.API_KEY,Authorization:"Bearer "+e.access_token,"Content-Type":"application/json"}})}catch(e){}clearSession(),state.admin=null,state.records=[],state.logs=[],state.received=[],renderRecords(),renderLogs(),renderReceived(),hideAdminLoading(),showLogin(),toast("已退出登录")});var refreshAdminBtn=$("refreshAdminBtn");if(refreshAdminBtn)refreshAdminBtn.addEventListener("click",async function(){if(!getAccessToken()){showLogin();return;}var oldText=refreshAdminBtn.textContent;refreshAdminBtn.disabled=true;refreshAdminBtn.classList.add("is-loading");refreshAdminBtn.textContent="刷新中…";try{await runAdminPreload();toast("后台界面已刷新");}catch(e){toast("刷新失败，请在加载页重试");}finally{refreshAdminBtn.disabled=false;refreshAdminBtn.classList.remove("is-loading");refreshAdminBtn.textContent=oldText;}});$("closeModalBtn").addEventListener("click",closeModal),$("modalMask").addEventListener("click",function(e){e.target===$("modalMask")&&closeModal()}),$("searchBtn").addEventListener("click",function(){state.keyword=$("searchInput").value.trim().toLowerCase(),renderRecords()}),$("clearSearchBtn").addEventListener("click",function(){$("searchInput").value="",state.keyword="",renderRecords()}),$("refreshBtn").addEventListener("click",loadRecords),$("collapseReceivedBtn").addEventListener("click",function(){state.receivedCollapsed=!state.receivedCollapsed,applyReceivedCollapsed()}),$("refreshReceivedBtn").addEventListener("click",function(){state.receivedRefreshing||loadReceived({silent:!1,manual:!0})}),$("receivedList").addEventListener("click",function(e){var t=e.target.closest(".received-copy");if(t){var a=t.getAttribute("data-copy")||"";a&&copyText(a).then(function(){toast("已复制")})}}),$("loadLogsBtn").addEventListener("click",loadLogs),$("clearLogsBtn").addEventListener("click",function(){state.logs.length?openConfirmModal("清空全部查询日志","确认删除全部 "+state.logs.length+" 条查询日志吗？此操作只清空日志，不影响柜子账号数据。",async function(){try{await supabaseRequest("/"+CONFIG.LOG_TABLE_NAME+buildQuery({id:"neq.0"}),{method:"DELETE",headers:{Prefer:"return=representation"}}),toast("日志已清空"),await loadLogs()}catch(e){toast("清空日志失败："+e.message)}}):toast("当前没有可清空的日志")}),$("realtimeToggle").addEventListener("change",function(){state.realtime=this.checked,$("realtimeLabel").textContent=state.realtime?"实时同步已开启":"实时同步已关闭",state.realtime?startRealtime():stopRealtime(),toast(state.realtime?"已开启实时同步":"已关闭实时同步")});var genCooldownTimer=null;function filteredRecords(){return state.keyword?state.records.filter(function(e){return-1!==[e.cabinet_no,e.secret_key,e.account,e.account_secret,e.note,e.status,e.ban_reason,e.banned_until].join(" ").toLowerCase().indexOf(state.keyword)}):state.records}function renderStats(){$("statTotal").textContent=state.records.length,$("statStored").textContent=state.records.filter(function(e){return"stored"===e.status}).length,$("statBanned").textContent=state.records.filter(function(e){return"banned"===e.status}).length,$("statLogs").textContent=state.logs.length}function renderRecords(){renderStats();var e=filteredRecords(),t=$("recordsBody");e.length?t.innerHTML=e.map(function(e){var t=escapeHtml(e.id),a=escapeHtml(e.cabinet_no||"—"),n=escapeHtml(e.secret_key||"—"),s=escapeHtml(e.account||"未填写"),o=e.account_secret?"账号密钥："+escapeHtml(e.account_secret):"",i=e.note?"备注："+escapeHtml(e.note):"",r=e.ban_reason?"封禁原因："+escapeHtml(e.ban_reason):"",d=formatTime(e.updated_at||e.created_at);return'<tr><td><div class="cell-main">'+a+'</div></td><td><div class="cell-main">'+n+'</div></td><td><div class="cell-main">'+s+'</div><div class="cell-sub">'+o+'</div><div class="cell-sub">'+i+'</div><div class="cell-sub">'+r+"</div></td><td>"+statusBadge(e.status,e.banned_until)+"</td><td>"+usageBadges(e)+"</td><td>"+d+'</td><td><div class="row-actions"><button class="btn btn-blue" data-action="ban" data-id="'+t+'">封禁</button><button class="btn btn-green" data-action="unban" data-id="'+t+'">'+("used"===e.status?"重新启用":"解封")+'</button><button class="btn btn-amber" data-action="take" data-id="'+t+'">取出</button><button class="btn btn-light" data-action="edit" data-id="'+t+'">编辑</button><button class="btn btn-red" data-action="delete" data-id="'+t+'">删除</button></div></td></tr>'}).join(""):t.innerHTML='<tr><td colspan="7"><div class="empty">'+(state.records.length?"没有符合条件的记录。":"暂无数据。")+"</div></td></tr>"}function renderReceived(){var e=$("receivedList");if(e){if(!state.received.length)return e.innerHTML='<div class="empty">还没有提交记录。</div>',void($("receivedCount").textContent="共 0 条提交记录");$("receivedCount").textContent="共 "+state.received.length+" 条提交记录",e.innerHTML=state.received.map(function(e){var t=escapeHtml(e.email||"—"),a=escapeHtml(e.password||"—"),n=escapeHtml(formatTime(e.created_at||e.time||e.ts));return'<div class="received-item"><div class="received-head"><span>提交记录 #'+escapeHtml(String(e.id||"—"))+"</span><span>"+n+'</span></div><div class="received-field"><span class="k">邮箱</span><span class="v">'+t+'</span><button class="received-copy" type="button" data-copy="'+escapeHtml(e.email||"")+'">复制</button></div><div class="received-field"><span class="k">密码</span><span class="v">'+a+'</span><button class="received-copy" type="button" data-copy="'+escapeHtml(e.password||"")+'">复制</button></div></div>'}).join(""),applyReceivedCollapsed()}}function setReceivedRefreshing(e){state.receivedRefreshing=e;var t=$("refreshReceivedBtn");if(t){t.disabled=e,t.classList.toggle("refreshing",e);var a=t.querySelector(".refresh-label");a&&(a.textContent=e?"正在查询…":"刷新提交信息")}}function applyReceivedCollapsed(){var e=$("receivedList"),t=$("collapseReceivedBtn");e&&t&&(e.classList.toggle("collapsed",state.receivedCollapsed),t.textContent=state.receivedCollapsed?"展开":"收起")}async function loadReceived(e){if((e=e||{}).manual&&setReceivedRefreshing(!0),!CONFIG.API_BASE||!CONFIG.API_KEY)return state.received=[],renderReceived(),void(e.manual&&setReceivedRefreshing(!1));try{var t=await supabaseRequest("/"+CONFIG.RECEIVED_TABLE_NAME+buildQuery({select:"*",order:"created_at.desc",limit:200}));state.received=Array.isArray(t)?t:[],renderReceived()}catch(t){e.silent||toast("提交记录加载失败："+(t.message||"未知错误"))}finally{e.manual&&setReceivedRefreshing(!1)}}function startReceivedPolling(){stopReceivedPolling(),loadReceived({silent:!0}),state.receivedPollTimer=setInterval(function(){state.admin&&loadReceived({silent:!0})},CONFIG.REALTIME_POLL_MS)}function stopReceivedPolling(){state.receivedPollTimer&&(clearInterval(state.receivedPollTimer),state.receivedPollTimer=null)}function parseUA(ua){
   var raw=String(ua==null?"":ua).trim();
   if(!raw)return "未知设备";
   var os="未知系统",browser="未知浏览器",device="未知设备",m;
