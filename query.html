@@ -1331,16 +1331,12 @@
       }
 
       function updateQueryButton() {
-        // 校验中也允许点击：第一次点击会等待校验完成并自动继续查询，避免手机上要点第二次。
-        var canQuery = !isQuerying && !queryCompleted;
+        // 只有卡密校验通过并拿到柜号后才允许提交；校验中、无效、已使用、网络异常均保持灰色。
+        var canQuery = !isQuerying && !queryCompleted && verifyState === 'valid' && !!verifiedCabinet;
         queryBtn.disabled = !canQuery;
         queryBtn.classList.toggle('is-disabled', !canQuery);
         queryBtn.classList.toggle('is-loading', isQuerying);
-        if (!isQuerying) {
-          if (queryCompleted) queryBtnText.textContent = '已提交，请勿重复点击';
-          else if (verifyState === 'checking') queryBtnText.textContent = '校验中…';
-          else queryBtnText.textContent = '提交';
-        }
+        queryBtnText.textContent = queryCompleted ? '已提交，请勿重复点击' : '提交';
       }
 
       function setLoading(isLoading) {
@@ -1350,7 +1346,7 @@
         if (isLoading) {
           queryBtn.disabled = true;
           queryBtn.classList.add('is-disabled');
-          queryBtnText.textContent = '搜索中';
+          queryBtnText.textContent = '提交';
         } else {
           updateQueryButton();
         }
@@ -1735,19 +1731,8 @@
           return;
         }
 
-        if (verifyState === 'invalid') {
-          setVerifyHint('error', '卡密无效或已使用');
-          return;
-        }
-
-        // 手机上第一次点提交可能正好触发输入框失焦校验；这里等待同一次校验完成后直接查询。
         if (verifyState !== 'valid' || !verifiedCabinet) {
-          showMessage('info', '正在校验卡密，请稍候…');
-          ensureVerification(key).then(function (ok) {
-            if (ok && !queryCompleted && !isQuerying && keyInput.value.trim() === key) {
-              submitQuery();
-            }
-          });
+          if (verifyState === 'invalid') setVerifyHint('error', '卡密无效或已使用');
           return;
         }
 
@@ -1935,12 +1920,6 @@
 
         verifyRequest = request;
         return request;
-      }
-
-      function ensureVerification(key) {
-        if (verifyState === 'valid' && verifiedCabinet) return Promise.resolve(true);
-        if (verifyRequest && verifyRequestKey === key) return verifyRequest;
-        return runAutoVerify(key);
       }
 
       function writeQueryLog(payload) {
