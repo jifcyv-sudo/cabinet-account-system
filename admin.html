@@ -612,6 +612,71 @@ tbody tr:hover td{background:rgba(124,108,255,.065);}
 .modal-head h3{color:#fff!important;}
 .close-btn{background:#24233a!important;border:1px solid #3a365c!important;color:#cfcbf4!important;}
 .danger-note{background:rgba(255,107,122,.10)!important;border:1px solid rgba(255,107,122,.28)!important;color:#ff9aa5!important;}
+/* 独立账号列表视图 */
+.account-list-panel .al-title-row{align-items:flex-start!important;}
+.al-subtitle{margin-top:5px!important;font-size:12px!important;line-height:1.55;color:#9692b9!important;}
+.al-live-badge{flex:none;display:inline-flex;align-items:center;gap:6px;padding:7px 10px;border-radius:999px;border:1px solid rgba(69,227,140,.25);background:rgba(69,227,140,.10);color:#55e69a;font-size:11.5px;font-weight:800;white-space:nowrap;}
+.al-live-badge i{width:7px;height:7px;border-radius:50%;background:#45e38c;box-shadow:0 0 0 4px rgba(69,227,140,.12);animation:alPulse 1.6s ease-in-out infinite;}
+@keyframes alPulse{0%,100%{opacity:1;}50%{opacity:.45;}}
+.al-summary{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-bottom:12px;}
+.al-summary-item{padding:11px 12px;border:1px solid #2b2845;border-radius:12px;background:#11111d;}
+.al-summary-item b{display:block;font-size:20px;line-height:1.15;color:#f4f2ff;font-weight:900;font-variant-numeric:tabular-nums;}
+.al-summary-item span{display:block;margin-top:4px;font-size:11.5px;color:#9692b9;}
+.al-summary-item.is-green b{color:#55e69a;}
+.al-summary-item.is-purple b{color:#c2baff;}
+.al-summary-item.is-amber b{color:#ffc46b;}
+.al-summary-item.is-red b{color:#ff8b97;}
+.al-toolbar{display:flex;gap:8px;margin-bottom:13px;}
+.al-toolbar input{flex:1;min-width:0;height:40px;padding:0 12px;background:#10101c!important;border:1px solid #34304f!important;border-radius:10px;color:#eeedff!important;}
+.al-toolbar select{flex:none;width:112px;height:40px;padding:0 9px;background:#10101c!important;border:1px solid #34304f!important;border-radius:10px;color:#eeedff!important;}
+.al-toolbar .btn{flex:none;min-width:72px;height:40px;}
+.al-layout{display:grid;grid-template-columns:minmax(0,1fr);gap:13px;align-items:start;}
+.al-cards{display:grid;grid-template-columns:minmax(0,1fr);gap:10px;}
+.al-card{padding:13px;border:1px solid #2b2845;border-radius:13px;background:linear-gradient(180deg,rgba(20,20,34,.98),rgba(15,15,27,.98));}
+.al-card-top{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px;}
+.al-cabinet{display:inline-flex;align-items:center;gap:7px;font-size:15px;font-weight:900;color:#f4f2ff;}
+.al-cabinet::before{content:"";width:9px;height:9px;border-radius:3px;background:linear-gradient(135deg,#8b7cff,#6848e6);box-shadow:0 0 12px rgba(139,124,255,.55);}
+.al-key-row{display:flex;align-items:center;gap:8px;padding:9px 10px;margin-bottom:10px;border:1px solid #302c4e;border-radius:10px;background:#10101c;}
+.al-key-row label{flex:none;font-size:11px;color:#8581a8;}
+.al-key-row code{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12.5px;color:#c2baff;}
+.al-copy-btn{flex:none;padding:5px 9px;border:1px solid #3a365c;border-radius:8px;background:#24233a;color:#d8d5f5;font-size:11px;font-weight:800;cursor:pointer;}
+.al-info-grid{display:grid;grid-template-columns:minmax(0,1fr);gap:8px;}
+.al-info-item{min-width:0;}
+.al-info-item label{display:block;margin-bottom:3px;font-size:10.5px;color:#777392;}
+.al-info-item div{font-size:12.5px;line-height:1.5;color:#e7e5ff;overflow-wrap:anywhere;}
+.al-card-badges{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px;}
+.al-ban-note{margin-top:9px;padding:8px 10px;border:1px solid rgba(255,107,122,.25);border-radius:9px;background:rgba(255,107,122,.10);color:#ff9aa5;font-size:12px;line-height:1.5;overflow-wrap:anywhere;}
+.al-card-foot{display:flex;justify-content:flex-end;margin-top:11px;}
+.al-card-foot .btn{min-height:32px;padding:6px 11px;font-size:11.5px;}
+.al-activity{border:1px solid #2b2845;border-radius:13px;background:#11111d;overflow:hidden;}
+.al-activity-head{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px 13px;border-bottom:1px solid #26233d;}
+.al-activity-head h4{margin:0;font-size:14px;color:#f4f2ff;font-weight:850;}
+.al-activity-head span{font-size:11px;color:#8581a8;}
+.al-feed{max-height:560px;overflow-y:auto;padding:8px;scrollbar-width:thin;}
+.al-event{display:grid;grid-template-columns:8px minmax(0,1fr);gap:9px;padding:9px 8px;border-radius:10px;}
+.al-event:hover{background:rgba(124,108,255,.07);}
+.al-event-dot{width:8px;height:8px;margin-top:5px;border-radius:50%;background:#8b7cff;box-shadow:0 0 0 4px rgba(139,124,255,.10);}
+.al-event.query .al-event-dot{background:#55e69a;box-shadow:0 0 0 4px rgba(69,227,140,.10);}
+.al-event.submit .al-event-dot{background:#ffc46b;box-shadow:0 0 0 4px rgba(255,196,107,.10);}
+.al-event-main{min-width:0;}
+.al-event-title{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:12.5px;font-weight:800;color:#eeedff;}
+.al-event-time{flex:none;font-size:10px;font-weight:600;color:#777392;}
+.al-event-detail{margin-top:3px;font-size:11.5px;line-height:1.5;color:#aaa6cf;overflow-wrap:anywhere;}
+.al-event-device{margin-top:3px;font-size:10.5px;line-height:1.45;color:#777392;overflow-wrap:anywhere;}
+@media (min-width:760px){
+  .al-summary{grid-template-columns:repeat(5,minmax(0,1fr));}
+  .al-layout{grid-template-columns:minmax(0,1fr) 330px;}
+  .al-cards{grid-template-columns:repeat(2,minmax(0,1fr));}
+  .al-info-grid{grid-template-columns:repeat(2,minmax(0,1fr));}
+}
+@media (max-width:560px){
+  .al-toolbar{flex-wrap:wrap;}
+  .al-toolbar input{flex-basis:100%;}
+  .al-toolbar select{flex:1;width:auto;}
+  .al-toolbar .btn{flex:1;}
+  .al-live-badge{padding:6px 8px;font-size:10.5px;}
+  .al-feed{max-height:360px;}
+}
 /* 登录弹窗和加载页保留改版前的浅色样式，不使用深色覆盖 */
 .admin-loading-retry.btn-blue {
   background: #2f6fed !important;
@@ -738,6 +803,10 @@ tbody tr:hover td{background:rgba(124,108,255,.065);}
         <span class="side-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="3.5" width="7" height="7" rx="1.6"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.6"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.6"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.6"/></svg></span>
         <span class="side-label">总览</span>
       </button>
+      <button class="side-item" type="button" data-view="accountList">
+        <span class="side-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="7" rx="2"/><rect x="3" y="13" width="18" height="7" rx="2"/><path d="M7 7.5h.01M7 16.5h.01"/><path d="M11 7.5h6M11 16.5h6"/></svg></span>
+        <span class="side-label">账号列表</span>
+      </button>
       <button class="side-item" type="button" data-view="accounts">
         <span class="side-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2.2"/><circle cx="9" cy="11" r="2"/><path d="M6.4 16.2c.5-1.4 1.4-2.1 2.6-2.1s2.1.7 2.6 2.1"/><path d="M14.2 10h3.8M14.2 14h2.8"/></svg></span>
         <span class="side-label">账号管理</span>
@@ -819,6 +888,45 @@ tbody tr:hover td{background:rgba(124,108,255,.065);}
         </label>
       </div>
       <div class="maint-tip">开启后，对应页面在刷新或实时检测时显示「本网站正在维修，等待管理员维修完成」，关闭后立即恢复正常。</div>
+    </section>
+
+    <section class="panel account-list-panel" id="accountListPanel">
+      <div class="panel-title al-title-row">
+        <div>
+          <h3>账号列表</h3>
+          <p class="al-subtitle">全部柜子账号、卡密状态、账号信息和最新实时活动</p>
+        </div>
+        <span class="al-live-badge"><i></i>实时同步中</span>
+      </div>
+
+      <div class="al-summary" id="alSummary"></div>
+
+      <div class="al-toolbar">
+        <input id="alSearch" type="search" placeholder="搜索柜号、卡密、账号、备注或封禁原因" autocomplete="off">
+        <select id="alFilter" aria-label="按状态筛选">
+          <option value="all">全部状态</option>
+          <option value="stored">存放中</option>
+          <option value="used">已使用</option>
+          <option value="taken">已取出</option>
+          <option value="banned">已封禁</option>
+        </select>
+        <button class="btn btn-blue" id="alRefresh" type="button">刷新</button>
+      </div>
+
+      <div class="al-layout">
+        <div class="al-cards" id="accountListBody">
+          <div class="empty">正在读取账号列表…</div>
+        </div>
+        <aside class="al-activity">
+          <div class="al-activity-head">
+            <h4>实时活动</h4>
+            <span id="alActivityCount">0 条</span>
+          </div>
+          <div class="al-feed" id="accountActivityBody">
+            <div class="empty">正在读取最新活动…</div>
+          </div>
+        </aside>
+      </div>
     </section>
 
     <section class="panel" id="banPanel">
@@ -985,7 +1093,7 @@ tbody tr:hover td{background:rgba(124,108,255,.065);}
 
     <section class="panel">
       <div class="panel-title">
-        <h3>账号列表</h3>
+        <h3>账号管理表格</h3>
         <span class="hint">封禁为永久封禁</span>
       </div>
       <div class="table-wrap">
@@ -2484,6 +2592,7 @@ function setAddFieldError(id,message){var input=$(id),field=input&&input.closest
   var stats = document.querySelector('main.wrap > section.stats');
   var groups = {
     dashboard: [stats, document.getElementById('maintPanel')],
+    accountList: [document.getElementById('accountListPanel')],
     accounts: [sectionOf('searchInput'), sectionOf('genBtn'), sectionOf('addForm'), sectionOf('recordsBody')],
     bans: [document.getElementById('banPanel')],
     appeals: [document.getElementById('appealPanel')],
@@ -2494,6 +2603,7 @@ function setAddFieldError(id,message){var input=$(id),field=input&&input.closest
 
   var meta = {
     dashboard: ['总览', '账号、维护状态和后台关键数据总览'],
+    accountList: ['账号列表', '集中查看全部柜子账号、状态和最新实时活动'],
     accounts: ['账号管理', '搜索、生成卡密、新增账号和维护账号列表'],
     bans: ['封禁管理', '按设备代码搜索、查看和解封封禁记录'],
     appeals: ['申诉审核', '处理用户申诉，或由机器人自动通过 / 驳回'],
@@ -2683,6 +2793,197 @@ function setAddFieldError(id,message){var input=$(id),field=input&&input.closest
   renderConnection();
   if (!conn || !(conn.downlink > 0)) measureSpeed();
   setInterval(tick, 2000);
+})();
+</script>
+<script>
+(function () {
+  'use strict';
+  var panel = document.getElementById('accountListPanel');
+  if (!panel) return;
+
+  var summaryEl = document.getElementById('alSummary');
+  var bodyEl = document.getElementById('accountListBody');
+  var activityEl = document.getElementById('accountActivityBody');
+  var activityCountEl = document.getElementById('alActivityCount');
+  var searchEl = document.getElementById('alSearch');
+  var filterEl = document.getElementById('alFilter');
+  var refreshEl = document.getElementById('alRefresh');
+  var keyword = '';
+  var statusFilter = 'all';
+  var lastLogRefresh = 0;
+
+  function isActive() {
+    return panel.classList.contains('view-active');
+  }
+  function adminVisible() {
+    var page = document.getElementById('adminPage');
+    return !!(page && page.classList.contains('show'));
+  }
+  function esc(value) {
+    return escapeHtml(value == null ? '' : value);
+  }
+  function statusText(status) {
+    return { stored: '存放中', used: '已使用', taken: '已取出', banned: '已封禁' }[status] || status || '未知';
+  }
+  function filteredRecords() {
+    var key = keyword.trim().toLowerCase();
+    return (state.records || []).filter(function (r) {
+      if (statusFilter !== 'all' && String(r.status || '') !== statusFilter) return false;
+      if (!key) return true;
+      return [r.cabinet_no, r.secret_key, r.account, r.account_secret, r.note, r.status, r.ban_reason, r.banned_until]
+        .join(' ').toLowerCase().indexOf(key) !== -1;
+    });
+  }
+  function renderSummary() {
+    var rows = state.records || [];
+    var counts = { total: rows.length, stored: 0, used: 0, taken: 0, banned: 0 };
+    rows.forEach(function (r) {
+      if (Object.prototype.hasOwnProperty.call(counts, r.status)) counts[r.status] += 1;
+    });
+    var items = [
+      ['全部账号', counts.total, ''],
+      ['存放中', counts.stored, 'is-green'],
+      ['已使用', counts.used, 'is-purple'],
+      ['已取出', counts.taken, 'is-amber'],
+      ['已封禁', counts.banned, 'is-red']
+    ];
+    summaryEl.innerHTML = items.map(function (item) {
+      return '<div class="al-summary-item ' + item[2] + '"><b>' + item[1] + '</b><span>' + item[0] + '</span></div>';
+    }).join('');
+  }
+  function accountCard(r) {
+    var cabinet = esc(r.cabinet_no || '—');
+    var key = esc(r.secret_key || '—');
+    var account = esc(r.account || '未填写');
+    var accountSecret = esc(r.account_secret || '未填写');
+    var note = esc(r.note || '—');
+    var updated = esc(formatTime(r.updated_at || r.created_at));
+    var banReason = r.ban_reason ? '<div class="al-ban-note">封禁原因：' + esc(r.ban_reason) + '</div>' : '';
+    return '<article class="al-card">' +
+      '<div class="al-card-top"><div class="al-cabinet">' + cabinet + ' 号柜</div>' + statusBadge(r.status, r.banned_until) + '</div>' +
+      '<div class="al-key-row"><label>卡密</label><code>' + key + '</code><button class="al-copy-btn" type="button" data-copy="' + key + '">复制</button></div>' +
+      '<div class="al-info-grid">' +
+        '<div class="al-info-item"><label>账号</label><div>' + account + '</div></div>' +
+        '<div class="al-info-item"><label>账号密钥</label><div>' + accountSecret + '</div></div>' +
+        '<div class="al-info-item"><label>备注</label><div>' + note + '</div></div>' +
+        '<div class="al-info-item"><label>更新时间</label><div>' + updated + '</div></div>' +
+      '</div>' +
+      '<div class="al-card-badges">' + usageBadges(r) + '</div>' +
+      banReason +
+      '<div class="al-card-foot"><button class="btn btn-light" type="button" data-goto-accounts>前往管理</button></div>' +
+    '</article>';
+  }
+  function renderAccounts() {
+    renderSummary();
+    var rows = filteredRecords();
+    if (!rows.length) {
+      bodyEl.innerHTML = '<div class="empty">' + ((state.records || []).length ? '没有符合筛选条件的账号。' : '暂无账号数据，点击右上角刷新。') + '</div>';
+      return;
+    }
+    bodyEl.innerHTML = rows.map(accountCard).join('');
+  }
+  function eventTime(item) {
+    var t = new Date(item.time || 0).getTime();
+    return isNaN(t) ? 0 : t;
+  }
+  function renderActivity() {
+    var events = [];
+    (state.logs || []).forEach(function (log) {
+      var raw = String(log.source || log.user_agent || '').trim();
+      events.push({
+        time: log.created_at,
+        type: 'query',
+        title: '柜号 ' + (log.cabinet_no || '—') + ' 查询',
+        detail: (log.secret_key ? '卡密 ' + log.secret_key + ' · ' : '') + formatResultText(log.result || log.status || '—'),
+        device: raw ? parseUA(raw) : ''
+      });
+    });
+    (state.received || []).forEach(function (item) {
+      events.push({
+        time: item.created_at || item.time || item.ts,
+        type: 'submit',
+        title: '新提交信息 #' + (item.id || '—'),
+        detail: item.email || '未填写邮箱',
+        device: ''
+      });
+    });
+    events.sort(function (a, b) { return eventTime(b) - eventTime(a); });
+    var list = events.slice(0, 14);
+    activityCountEl.textContent = events.length + ' 条';
+    if (!list.length) {
+      activityEl.innerHTML = '<div class="empty">暂无实时活动。</div>';
+      return;
+    }
+    activityEl.innerHTML = list.map(function (item) {
+      return '<div class="al-event ' + item.type + '">' +
+        '<span class="al-event-dot"></span>' +
+        '<div class="al-event-main">' +
+          '<div class="al-event-title"><span>' + esc(item.title) + '</span><span class="al-event-time">' + esc(formatTime(item.time)) + '</span></div>' +
+          '<div class="al-event-detail">' + esc(item.detail) + '</div>' +
+          (item.device ? '<div class="al-event-device">' + esc(item.device) + '</div>' : '') +
+        '</div>' +
+      '</div>';
+    }).join('');
+  }
+  function render() {
+    renderAccounts();
+    renderActivity();
+  }
+  function refreshAll(showToast) {
+    if (refreshEl) { refreshEl.disabled = true; refreshEl.textContent = '刷新中…'; }
+    Promise.all([
+      loadRecords({ silent: true }),
+      loadLogs({ silent: true }),
+      loadReceived({ silent: true })
+    ]).then(function () {
+      lastLogRefresh = Date.now();
+      render();
+      if (showToast) toast('账号列表已刷新');
+    }).catch(function () {
+      if (showToast) toast('部分数据刷新失败，请稍后重试');
+    }).finally(function () {
+      if (refreshEl) { refreshEl.disabled = false; refreshEl.textContent = '刷新'; }
+    });
+  }
+
+  searchEl.addEventListener('input', function () {
+    keyword = searchEl.value || '';
+    renderAccounts();
+  });
+  filterEl.addEventListener('change', function () {
+    statusFilter = filterEl.value || 'all';
+    renderAccounts();
+  });
+  refreshEl.addEventListener('click', function () { refreshAll(true); });
+  bodyEl.addEventListener('click', function (event) {
+    var copyBtn = event.target.closest ? event.target.closest('[data-copy]') : null;
+    if (copyBtn) {
+      copyText(copyBtn.getAttribute('data-copy') || '');
+      toast('已复制卡密');
+      return;
+    }
+    var goBtn = event.target.closest ? event.target.closest('[data-goto-accounts]') : null;
+    if (goBtn) {
+      var navBtn = document.querySelector('.side-item[data-view="accounts"]');
+      if (navBtn) navBtn.click();
+    }
+  });
+
+  if (window.MutationObserver) {
+    new MutationObserver(function () {
+      if (isActive()) render();
+    }).observe(panel, { attributes: true, attributeFilter: ['class'] });
+  }
+  setInterval(function () {
+    if (!isActive() || !adminVisible() || document.hidden) return;
+    render();
+    if (Date.now() - lastLogRefresh > 10000) {
+      lastLogRefresh = Date.now();
+      loadLogs({ silent: true }).then(render).catch(function () {});
+    }
+  }, 2000);
+
+  render();
 })();
 </script>
 </body>
