@@ -2545,6 +2545,11 @@ function setAddFieldError(id,message){var input=$(id),field=input&&input.closest
   var conn = navigator.connection || navigator.mozConnection || navigator.webkitConnection;
   var testing = false;
   var lastMeasuredAt = 0;
+  var PROBE_INTERVAL_MS = 12000;
+  var PROBE_MAX_BYTES = 16384;
+  var PROBE_MAX_MS = 1200;
+  var PROBE_TIMEOUT_MS = 3500;
+  var lastGoodProbe = null;
 
   function setMode(mode) {
     widget.classList.toggle('is-slow', mode === 'slow');
@@ -2581,31 +2586,63 @@ function setAddFieldError(id,message){var input=$(id),field=input&&input.closest
     var adminPage = document.getElementById('adminPage');
     if (!adminPage || !adminPage.classList.contains('show')) return;
     testing = true;
-    titleEl.textContent = '测速中';
+    if (speedEl.textContent === '--') titleEl.textContent = '测速中';
     var controller = ('AbortController' in window) ? new AbortController() : null;
-    var timer = setTimeout(function () { if (controller) controller.abort(); }, 8000);
+    var timer = setTimeout(function () { if (controller) controller.abort(); }, PROBE_TIMEOUT_MS);
     var started = performance.now();
 
     fetch('bomtoon-admin-icon.png?net=' + Date.now(), {
       method: 'GET',
-      headers: { Range: 'bytes=0-32767' },
+      headers: { Range: 'bytes=0-16383' },
       cache: 'no-store',
       signal: controller ? controller.signal : undefined
-    }).then(function (res) {
+    }).then(async function (res) {
       if (!res.ok && res.status !== 206) throw new Error('HTTP ' + res.status);
-      return res.blob();
-    }).then(function (blob) {
+      var received = 0;
+
+      if (res.body && typeof res.body.getReader === 'function') {
+        var reader = res.body.getReader();
+        try {
+          while (true) {
+            var chunk = await reader.read();
+            if (chunk.done) break;
+            received += chunk.value.length;
+            var elapsedNow = performance.now() - started;
+            if (received >= PROBE_MAX_BYTES || elapsedNow >= PROBE_MAX_MS) {
+              await reader.cancel().catch(function () {});
+              break;
+            }
+          }
+        } finally {
+          try { reader.releaseLock(); } catch (e) {}
+        }
+      } else {
+        var blob = await res.blob();
+        received = blob.size || 0;
+      }
+
       var elapsed = Math.max(1, performance.now() - started);
-      var bytes = blob.size || 32768;
-      var mbps = (bytes * 8 / elapsed) / 1000;
+      if (received < 512) throw new Error('probe too small');
+      var mbps = (received * 8 / elapsed) / 1000;
       speedEl.textContent = formatSpeed(mbps);
       titleEl.textContent = '实测网速';
-      metaEl.textContent = Math.round(elapsed) + ' ms · ' + Math.round(bytes / 1024) + ' KB';
+      metaEl.textContent = Math.round(elapsed) + ' ms · ' + Math.round(received / 1024) + ' KB';
       applyQuality(mbps);
-      lastMeasuredAt = Date.now();
+      lastGoodProbe = { mbps: mbps, elapsed: elapsed, bytes: received };
     }).catch(function () {
-      if (conn && conn.downlink > 0) renderConnection();
-      else {
+      if (!navigator.onLine) {
+        titleEl.textContent = '已断网';
+        speedEl.textContent = '--';
+        metaEl.textContent = '请检查网络连接';
+        setMode('offline');
+      } else if (conn && conn.downlink > 0) {
+        renderConnection();
+      } else if (lastGoodProbe) {
+        speedEl.textContent = formatSpeed(lastGoodProbe.mbps);
+        titleEl.textContent = '实测网速';
+        metaEl.textContent = '上次 ' + Math.round(lastGoodProbe.elapsed) + ' ms · 重试中';
+        applyQuality(lastGoodProbe.mbps);
+      } else {
         titleEl.textContent = '网络异常';
         speedEl.textContent = '--';
         metaEl.textContent = '测速失败，稍后重试';
@@ -2614,12 +2651,13 @@ function setAddFieldError(id,message){var input=$(id),field=input&&input.closest
     }).finally(function () {
       clearTimeout(timer);
       testing = false;
+      lastMeasuredAt = Date.now();
     });
   }
   function tick() {
     renderConnection();
     if (!conn || !(conn.downlink > 0)) {
-      if (Date.now() - lastMeasuredAt > 30000) measureSpeed();
+      if (Date.now() - lastMeasuredAt > PROBE_INTERVAL_MS) measureSpeed();
     }
   }
 
@@ -2636,6 +2674,7 @@ function setAddFieldError(id,message){var input=$(id),field=input&&input.closest
   document.addEventListener('visibilitychange', function () {
     if (!document.hidden) tick();
   });
+  window.addEventListener('pageshow', tick);
   if (conn) {
     if (conn.addEventListener) conn.addEventListener('change', renderConnection);
     else conn.onchange = renderConnection;
@@ -2643,7 +2682,7 @@ function setAddFieldError(id,message){var input=$(id),field=input&&input.closest
 
   renderConnection();
   if (!conn || !(conn.downlink > 0)) measureSpeed();
-  setInterval(tick, 5000);
+  setInterval(tick, 2000);
 })();
 </script>
 </body>
