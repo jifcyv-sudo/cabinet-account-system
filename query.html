@@ -3168,10 +3168,14 @@
       function paintRisk(r) {
         var n = el('riskScore');
         if (!n) return;
-        var tag = r >= BLACKLIST_AT ? '黑名单（零容忍）' : (r >= WATCH_AT ? '高度警惕' : '正常');
         var ipNow = currentIP();
-        n.textContent = '设备风险值 ' + r + '/100 · ' + tag + (ipNow ? ' ｜ IP ' + ipNow : '');
-        n.hidden = false;
+        if (ipNow) {
+          n.textContent = 'IP ' + ipNow;
+          n.hidden = false;
+        } else {
+          n.textContent = '';
+          n.hidden = true;
+        }
       }
 
       function applyRisk(d) {
@@ -3271,7 +3275,7 @@
           syncWrite(SYNC_KEY, null);
           if (syncTimer) { clearInterval(syncTimer); syncTimer = null; }
           syncTick();
-          setSyncState('封禁记录：服务器已确认，已录入系统');
+          setSyncState('封禁记录：记录已同步');
           return;
         }
 
@@ -3295,7 +3299,7 @@
         fill.style.width = pct + '%';
         if (syncDone) {
           fill.className = 'done';
-          txt.textContent = '已录入系统 100%';
+          txt.textContent = '录入完成';
           return;
         }
         txt.textContent = '正在录入系统 ' + pct + '%'
@@ -3313,7 +3317,7 @@
         syncWrite(SYNC_KEY, null);
         if (syncTimer) { clearInterval(syncTimer); syncTimer = null; }
         syncTick();
-        setSyncState('封禁记录：服务器已确认');
+        setSyncState('封禁记录：记录已同步');
       }
 
       // ===== 管理员解封后的宽限期 =====
@@ -3442,7 +3446,7 @@
         var g = el('riskGate');
         if (el('riskTitle')) el('riskTitle').textContent = '因作弊违规已被封禁';
         if (el('riskDesc')) el('riskDesc').textContent = '该设备检测到违规作弊行为，已被永久封禁，本站不再提供任何服务。';
-        if (el('riskTip')) el('riskTip').textContent = '如需申诉，点下方「我要申诉」写清当时的情况，系统会立即审核；解封前换网络、换浏览器、清缓存都不起作用，解封后本页会自动恢复。';
+        if (el('riskTip')) el('riskTip').textContent = '解封前换网络、换浏览器、清缓存都不起作用，解封后本页会自动恢复。';
         if (el('riskFoot')) el('riskFoot').textContent = '封禁代码：' + (code || '未知');
         appealCode = code || '';
         if (el('appealWrap')) el('appealWrap').hidden = false;
