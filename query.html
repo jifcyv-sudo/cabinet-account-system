@@ -2142,7 +2142,7 @@
     <div class="appeal-sheet" id="appealSheet" hidden>
       <div class="appeal-card" id="appealFormCard">
         <h3>提交申诉</h3>
-        <p class="appeal-sub">请勿发送包含骂人等词汇。写清当时的情况即可，系统会立即处理。</p>
+        <p class="appeal-sub">请勿发送骂人词汇。</p>
         <textarea id="appealText" maxlength="500" placeholder="请输入内容"></textarea>
         <div class="appeal-count"><span id="appealCount">0</span>/500</div>
         <div class="appeal-actions">
@@ -3555,25 +3555,22 @@
       }
 
       function appealCloseSheet() {
-        if (el('appealSheet')) el('appealSheet').hidden = true;
-        if (el('riskGate')) el('riskGate').classList.remove('appeal-open');
-        stopAppealWatch();
+        appealReturn();
       }
 
       function appealReturn() {
-        if (el('appealSheet')) el('appealSheet').hidden = true;
-        if (el('riskGate')) el('riskGate').classList.remove('appeal-open');
-        stopAppealWatch();
-      }
-
-      function appealConfirmBack() {
-        showAppealForm();
-        if (el('appealText')) {
-          el('appealText').disabled = false;
-          try { el('appealText').focus(); } catch (e) {}
+        var sheet = el('appealSheet');
+        var gate = el('riskGate');
+        if (sheet) {
+          sheet.hidden = true;
+          sheet.classList.remove('is-fullscreen');
         }
-        setAppealBtn('idle');
-        appealTip('', '');
+        if (gate) {
+          gate.hidden = false;
+          gate.classList.remove('appeal-open');
+        }
+        stopAppealWatch();
+        try { if (document.activeElement && document.activeElement.blur) document.activeElement.blur(); } catch (e) {}
       }
 
       var PROFANE = ['傻逼','煞笔','沙比','智障','脑残','废物','垃圾','恶心','滚蛋','妈的','他妈的','操你','狗东西','畜生','骗子','破系统','狗管理','去死','妈的个','mdzz'];
@@ -3705,7 +3702,7 @@
         if (open) open.addEventListener('click', function (e) { e.preventDefault(); appealOpenSheet(); });
         if (close) close.addEventListener('click', function (e) { e.preventDefault(); appealCloseSheet(); });
         if (back) back.addEventListener('click', function (e) { e.preventDefault(); appealReturn(); });
-        if (confirm) confirm.addEventListener('click', function (e) { e.preventDefault(); appealConfirmBack(); });
+        if (confirm) confirm.addEventListener('click', function (e) { e.preventDefault(); appealReturn(); });
         if (send) send.addEventListener('click', function (e) { e.preventDefault(); appealSubmit(); });
         if (t) t.addEventListener('input', function () {
           var c = el('appealCount');
