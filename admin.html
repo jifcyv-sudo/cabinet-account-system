@@ -885,6 +885,16 @@ tbody tr:hover td{background:#f8fbff!important;}
 .al-card{background:#fff!important;border-color:#d9e2ec!important;box-shadow:0 10px 28px rgba(15,23,42,.05);}
 .al-layout{grid-template-columns:minmax(0,1fr)!important;}
 .al-activity{display:none!important;}
+.al-table-wrap{margin-bottom:4px!important;}
+.al-table{min-width:1040px!important;}
+.al-table th,.al-table td{vertical-align:top!important;}
+.al-table .al-key-cell{word-break:break-all!important;}
+.al-table .al-copy-btn{margin-top:7px!important;}
+.al-table .al-table-badges{display:flex!important;flex-wrap:wrap!important;gap:6px!important;}
+.al-table .al-row-ban{color:#b91c1c!important;}
+.al-table .al-time-cell{white-space:nowrap!important;color:#475569!important;}
+.al-table .al-row-actions{min-width:210px!important;}
+.al-table .al-row-actions .btn{min-height:32px!important;padding:5px 9px!important;font-size:12px!important;}
 .al-cabinet{color:#0f172a!important;}
 .al-cabinet::before{content:none!important;display:none!important;background:none!important;box-shadow:none!important;}
 .al-key-row{background:#f8fafc!important;border-color:#e2e8f0!important;}
@@ -1096,10 +1106,23 @@ tbody tr:hover td{background:#f8fbff!important;}
         <button class="btn btn-blue" id="alRefresh" type="button">刷新</button>
       </div>
 
-      <div class="al-layout">
-        <div class="al-cards" id="accountListBody">
-          <div class="empty">正在读取账号列表…</div>
-        </div>
+      <div class="table-wrap al-table-wrap">
+        <table class="al-table">
+          <thead>
+            <tr>
+              <th>柜号</th>
+              <th>卡密</th>
+              <th>账号信息</th>
+              <th>状态</th>
+              <th>密钥/查看</th>
+              <th>更新时间</th>
+              <th>操作</th>
+            </tr>
+          </thead>
+          <tbody id="accountListBody">
+            <tr><td colspan="7"><div class="empty">正在读取账号列表…</div></td></tr>
+          </tbody>
+        </table>
       </div>
     </section>
 
@@ -3041,38 +3064,38 @@ function setAddFieldError(id,message){var input=$(id),field=input&&input.closest
     }
     buttons.push('<button class="btn btn-light" type="button" data-al-action="edit" data-id="' + id + '">编辑</button>');
     buttons.push('<button class="btn btn-red" type="button" data-al-action="delete" data-id="' + id + '">删除</button>');
-    return '<div class="al-card-foot">' + buttons.join('') + '</div>';
+    return '<div class="row-actions al-row-actions">' + buttons.join('') + '</div>';
   }
-  function accountCard(r) {
+  function accountRow(r) {
     var cabinet = esc(r.cabinet_no || '—');
     var key = esc(r.secret_key || '—');
     var account = esc(r.account || '未填写');
     var accountSecret = esc(r.account_secret || '未填写');
     var note = esc(r.note || '—');
     var updated = esc(formatTime(r.updated_at || r.created_at));
-    var banReason = r.ban_reason ? '<div class="al-ban-note">封禁原因：' + esc(r.ban_reason) + '</div>' : '';
-    return '<article class="al-card">' +
-      '<div class="al-card-top"><div class="al-cabinet">' + cabinet + ' 号柜</div>' + statusBadge(r.status, r.banned_until) + '</div>' +
-      '<div class="al-key-row"><label>卡密</label><code>' + key + '</code><button class="al-copy-btn" type="button" data-copy="' + key + '">复制</button></div>' +
-      '<div class="al-info-grid">' +
-        '<div class="al-info-item"><label>账号</label><div>' + account + '</div></div>' +
-        '<div class="al-info-item"><label>账号密钥</label><div>' + accountSecret + '</div></div>' +
-        '<div class="al-info-item"><label>备注</label><div>' + note + '</div></div>' +
-        '<div class="al-info-item"><label>更新时间</label><div>' + updated + '</div></div>' +
-      '</div>' +
-      '<div class="al-card-badges">' + usageBadges(r) + '</div>' +
-      banReason +
-      accountActions(r) +
-    '</article>';
+    var banReason = r.ban_reason ? '<div class="cell-sub al-row-ban">封禁原因：' + esc(r.ban_reason) + '</div>' : '';
+    return '<tr>' +
+      '<td><div class="cell-main">' + cabinet + ' 号柜</div></td>' +
+      '<td><div class="cell-main al-key-cell">' + key + '</div><button class="al-copy-btn" type="button" data-copy="' + key + '">复制</button></td>' +
+      '<td><div class="cell-main">' + account + '</div>' +
+        '<div class="cell-sub">账号密钥：' + accountSecret + '</div>' +
+        '<div class="cell-sub">备注：' + note + '</div>' +
+        banReason +
+      '</td>' +
+      '<td>' + statusBadge(r.status, r.banned_until) + '</td>' +
+      '<td><div class="al-table-badges">' + usageBadges(r) + '</div></td>' +
+      '<td class="al-time-cell">' + updated + '</td>' +
+      '<td>' + accountActions(r) + '</td>' +
+    '</tr>';
   }
   function renderAccounts() {
     renderSummary();
     var rows = filteredRecords();
     if (!rows.length) {
-      bodyEl.innerHTML = '<div class="empty">' + ((state.records || []).length ? '没有符合筛选条件的账号。' : '暂无账号数据，点击右上角刷新。') + '</div>';
+      bodyEl.innerHTML = '<tr><td colspan="7"><div class="empty">' + ((state.records || []).length ? '没有符合筛选条件的账号。' : '暂无账号数据，点击右上角刷新。') + '</div></td></tr>';
       return;
     }
-    bodyEl.innerHTML = rows.map(accountCard).join('');
+    bodyEl.innerHTML = rows.map(accountRow).join('');
   }
   function eventTime(item) {
     var t = new Date(item.time || 0).getTime();
