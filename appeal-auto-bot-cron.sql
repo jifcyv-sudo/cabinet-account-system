@@ -14,6 +14,9 @@ create table if not exists public.cabinet_bot_settings (
   updated_at timestamptz not null default now()
 );
 
+grant usage on schema public to authenticated;
+grant select, insert, update on public.cabinet_bot_settings to authenticated;
+
 alter table public.cabinet_bot_settings enable row level security;
 
 drop policy if exists cabinet_bot_settings_admin_read on public.cabinet_bot_settings;
@@ -151,6 +154,28 @@ $$;
 -- 定时任务只允许数据库内部调用，不开放给网页匿名角色。
 revoke all on function public.auto_process_appeals() from public, anon, authenticated;
 
+-- 管理端解封 RPC 只允许登录后的管理员调用；数据库机器人以定义者身份仍可调用。
+do $$
+declare
+  v_func record;
+begin
+  for v_func in
+    select p.oid, pg_get_function_identity_arguments(p.oid) as arg_types
+    from pg_proc p
+    join pg_namespace n on n.oid = p.pronamespace
+    where n.nspname = 'public'
+      and p.proname = 'unban_device'
+  loop
+    execute format('revoke execute on function public.unban_device(%s) from public, anon', v_func.arg_types);
+    execute format('grant execute on function public.unban_device(%s) to authenticated', v_func.arg_types);
+  end loop;
+exception
+  when others then
+    -- 权限收紧失败不应影响申诉机器人主流程；可之后在 Supabase 权限面板手动处理。
+    null;
+end
+$$;
+
 -- 重复执行本脚本时先删除旧任务，避免创建多个每分钟任务。
 do $$
 declare
@@ -177,3 +202,6 @@ select cron.schedule(
 
 -- 立即执行一次，不用等第一分钟。
 select * from public.auto_process_appeals();
+
+-- 让 PostgREST 立即识别新建的设置表和函数，避免管理端刚打开时提示找不到表。
+notify pgrst, 'reload schema';
