@@ -2855,7 +2855,7 @@
       var VF_KEY_COUNT_KEY = 'cab_vf_key_count_v1';
       var VF_TOTAL_COUNT_KEY = 'cab_vf_total_count_v1';
       var FIXED_KEY_BAN_LIMIT = 11;  // 同一把固定卡密累计输错 11 次，直接按抓包重放封禁
-      var MAX_RISK_BAN_LIMIT = 2;    // 风险值到 100 后，卡密累计报错 2 次即按抓包行为封禁
+      var MAX_RISK_BAN_LIMIT = 4;    // 风险值到 100 后，卡密累计报错 4 次即按抓包行为封禁
 
       function readVfFails() {
         try {
@@ -2925,7 +2925,7 @@
           maxRisk: riskAtMax
         };
 
-        // 最高风险硬规则：风险值到 100 后，无论是否同一把卡密，累计报错 2 次即按抓包行为封禁
+        // 最高风险硬规则：风险值到 100 后，无论是否同一把卡密，累计报错 4 次即按抓包行为封禁
         if (riskAtMax && (sameCount >= MAX_RISK_BAN_LIMIT || totalCount >= MAX_RISK_BAN_LIMIT)) {
           gate('卡密校验异常，已按安全规则限制访问', undefined, true);
           return state;
