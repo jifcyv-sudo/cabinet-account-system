@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>数据管理后台</title>
+<title>控制面板</title>
 <style>
   * { box-sizing: border-box; margin: 0; padding: 0; }
   :root {
@@ -436,20 +436,24 @@ button,input,select,textarea{font-family:inherit;}
 .app-sidebar::-webkit-scrollbar{display:none;}
 .side-brand{display:flex;align-items:center;gap:9px;padding:2px 3px 12px;border-bottom:1px solid #26233d;margin-bottom:2px;}
 .side-logo{
-  flex:none;width:36px;height:36px;border-radius:11px;display:grid;place-items:center;
-  color:#fff;font-size:18px;line-height:1;
+  flex:none;width:38px;height:38px;border-radius:12px;display:grid;place-items:center;
+  color:#fff;line-height:1;overflow:hidden;
   background:linear-gradient(135deg,#8b7cff 0%,#6d4de8 55%,#4f46e5 100%);
   box-shadow:0 8px 22px rgba(109,77,232,.38), inset 0 1px 0 rgba(255,255,255,.28);
 }
-.side-title{font-size:13px;font-weight:800;color:#f4f2ff;white-space:nowrap;line-height:1.25;}
-.side-sub{margin-top:2px;font-size:9px;color:#777392;letter-spacing:.08em;text-transform:uppercase;white-space:nowrap;}
+.side-logo svg{width:24px;height:24px;display:block;}
+.side-title{font-size:14px;font-weight:850;color:#f4f2ff;white-space:nowrap;line-height:1.25;letter-spacing:.02em;}
+.side-sub{margin-top:3px;font-size:9.5px;color:#8d88b5;letter-spacing:.02em;text-transform:none;white-space:nowrap;}
 .side-nav{display:flex;flex-direction:column;gap:5px;flex:1;}
 .side-item{
-  width:100%;display:flex;align-items:center;justify-content:flex-start;border:1px solid transparent;
+  width:100%;display:flex;align-items:center;justify-content:flex-start;gap:9px;border:1px solid transparent;
   background:transparent;color:#a7a3c8;padding:10px 11px;border-radius:10px;
   font-size:13px;font-weight:700;text-align:left;cursor:pointer;white-space:nowrap;
   transition:background .16s ease,color .16s ease,border-color .16s ease;
 }
+.side-ico{flex:none;width:18px;height:18px;display:grid;place-items:center;color:currentColor;}
+.side-ico svg{width:100%;height:100%;display:block;}
+.side-item.active .side-ico{filter:drop-shadow(0 0 6px rgba(196,181,253,.55));}
 .side-item:hover{color:#fff;background:rgba(124,108,255,.10);}
 .side-item.active{
   color:#fff;background:linear-gradient(90deg,rgba(124,108,255,.30),rgba(124,108,255,.10));
@@ -475,11 +479,12 @@ button,input,select,textarea{font-family:inherit;}
 @media (max-width:560px){
   :root{--side-w:96px;}
   .app-sidebar{padding:10px 7px;gap:8px;}
-  .side-brand{flex-direction:column;justify-content:center;gap:7px;padding-bottom:10px;text-align:center;}
-  .side-logo{width:38px;height:38px;border-radius:12px;font-size:19px;}
-  .side-title{font-size:11px;line-height:1.25;white-space:normal;}
-  .side-sub{display:none;}
-  .side-item{justify-content:center;padding:9px 4px;font-size:12px;line-height:1.2;text-align:center;border-radius:9px;}
+  .side-brand{flex-direction:column;justify-content:center;gap:6px;padding-bottom:10px;text-align:center;}
+  .side-logo{width:38px;height:38px;border-radius:12px;}
+  .side-title{font-size:11.5px;line-height:1.25;white-space:normal;}
+  .side-sub{display:block;font-size:7.8px;line-height:1.2;letter-spacing:0;white-space:normal;color:#817ca8;}
+  .side-item{flex-direction:column;justify-content:center;gap:4px;padding:8px 3px;font-size:11px;line-height:1.15;text-align:center;border-radius:9px;}
+  .side-ico{width:18px;height:18px;}
   .side-item.active{box-shadow:inset 0 -2px 0 #8b7cff;}
   .side-action-btn{min-height:36px;padding:7px 4px;font-size:11.5px;border-radius:9px;}
   .net-widget{padding:8px 3px 4px;}
@@ -680,7 +685,7 @@ tbody tr:hover td{background:rgba(124,108,255,.065);}
 <div class="admin-loading" id="adminLoading" hidden role="status" aria-live="polite">
   <div class="admin-loading-card">
     <div class="admin-spinner" id="adminLoadingSpinner"></div>
-    <h2>正在进入数据管理后台</h2>
+    <h2>正在进入控制面板</h2>
     <p id="adminLoadingText">正在加载账号、封禁、申诉和提交信息，请稍候…</p>
     <div class="admin-loading-steps" id="adminLoadingSteps">
       <div class="admin-load-step" data-step="accounts"><span class="dot">1</span><span>加载柜内账号</span></div>
@@ -697,7 +702,7 @@ tbody tr:hover td{background:rgba(124,108,255,.065);}
 <div class="login-page" id="loginPage">
   <div class="login-card">
     <div class="login-top">
-      <h2>数据管理后台</h2>
+      <h2>控制面板</h2>
       <p>请输入账号和密码登录</p>
     </div>
     <div class="login-body">
@@ -716,20 +721,47 @@ tbody tr:hover td{background:rgba(124,108,255,.065);}
 <div class="admin-page" id="adminPage">
   <aside class="app-sidebar" aria-label="后台功能导航">
     <div class="side-brand">
-      <div class="side-logo" aria-hidden="true">🔑</div>
+      <div class="side-logo" aria-hidden="true">
+        <svg viewBox="0 0 32 32" fill="none">
+          <path d="M8 10h16M8 16h11M8 22h16" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/>
+          <circle cx="21" cy="16" r="3.2" fill="#fff"/>
+          <circle cx="23.5" cy="22" r="2.7" fill="#c4b5fd" stroke="#5b4bd6" stroke-width="1.2"/>
+        </svg>
+      </div>
       <div class="side-text">
-        <div class="side-title">数据管理后台</div>
-        <div class="side-sub">CONTROL PANEL</div>
+        <div class="side-title">控制面板</div>
+        <div class="side-sub">v3.6 Control panel</div>
       </div>
     </div>
     <nav class="side-nav" id="sideNav">
-      <button class="side-item active" type="button" data-view="dashboard">总览</button>
-      <button class="side-item" type="button" data-view="accounts">账号管理</button>
-      <button class="side-item" type="button" data-view="bans">封禁管理</button>
-      <button class="side-item" type="button" data-view="appeals">申诉审核</button>
-      <button class="side-item" type="button" data-view="submissions">提交信息</button>
-      <button class="side-item" type="button" data-view="orders">订单工具</button>
-      <button class="side-item" type="button" data-view="logs">查询日志</button>
+      <button class="side-item active" type="button" data-view="dashboard">
+        <span class="side-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="3.5" width="7" height="7" rx="1.6"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.6"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.6"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.6"/></svg></span>
+        <span class="side-label">总览</span>
+      </button>
+      <button class="side-item" type="button" data-view="accounts">
+        <span class="side-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2.2"/><circle cx="9" cy="11" r="2"/><path d="M6.4 16.2c.5-1.4 1.4-2.1 2.6-2.1s2.1.7 2.6 2.1"/><path d="M14.2 10h3.8M14.2 14h2.8"/></svg></span>
+        <span class="side-label">账号管理</span>
+      </button>
+      <button class="side-item" type="button" data-view="bans">
+        <span class="side-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.2 19 6v5.2c0 4.4-2.9 7.4-7 9.1-4.1-1.7-7-4.7-7-9.1V6l7-2.8Z"/><path d="m9.4 9.4 5.2 5.2M14.6 9.4l-5.2 5.2"/></svg></span>
+        <span class="side-label">封禁管理</span>
+      </button>
+      <button class="side-item" type="button" data-view="appeals">
+        <span class="side-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2.2"/><path d="m4.2 7.4 7.8 5.8 7.8-5.8"/><path d="m15.2 15.4 1.7 1.7 2.9-3.1"/></svg></span>
+        <span class="side-label">申诉审核</span>
+      </button>
+      <button class="side-item" type="button" data-view="submissions">
+        <span class="side-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 13.2 7 6.2h10l2.5 7"/><path d="M4.5 13.2V18a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2v-4.8"/><path d="M4.5 13.2h4.7l1.4 2h2.8l1.4-2h4.7"/><path d="M12 3.8v5.2m0 0-2.2-2.2M12 9l2.2-2.2"/></svg></span>
+        <span class="side-label">提交信息</span>
+      </button>
+      <button class="side-item" type="button" data-view="orders">
+        <span class="side-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3.5h12v17l-2.2-1.4-1.8 1.4-2-1.4-2 1.4-1.8-1.4L6 20.5v-17Z"/><path d="M9 8h6M9 12h6M9 16h3.8"/></svg></span>
+        <span class="side-label">订单工具</span>
+      </button>
+      <button class="side-item" type="button" data-view="logs">
+        <span class="side-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M8 4h10a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2Z"/><path d="M8 4a2 2 0 0 0-2 2"/><path d="M10 9h6M10 13h6M10 17h3.8"/></svg></span>
+        <span class="side-label">查询日志</span>
+      </button>
     </nav>
     <div class="side-actions">
       <button class="side-action-btn side-refresh-btn" id="refreshAdminBtn" type="button" title="重新加载全部后台数据">刷新界面</button>
@@ -2449,12 +2481,6 @@ function setAddFieldError(id,message){var input=$(id),field=input&&input.closest
     var el = document.getElementById(id);
     return el ? closestSection(el) : null;
   }
-  function markIcon(section, icon) {
-    if (!section) return;
-    var title = section.querySelector('.panel-title h3');
-    if (title) title.setAttribute('data-icon', icon);
-  }
-
   var stats = document.querySelector('main.wrap > section.stats');
   var groups = {
     dashboard: [stats, document.getElementById('maintPanel')],
@@ -2465,17 +2491,6 @@ function setAddFieldError(id,message){var input=$(id),field=input&&input.closest
     orders: [document.getElementById('orderPanel')],
     logs: [sectionOf('logsBody')]
   };
-
-  markIcon(document.getElementById('maintPanel'), '🛠️');
-  markIcon(document.getElementById('banPanel'), '🚫');
-  markIcon(document.getElementById('appealPanel'), '📨');
-  markIcon(sectionOf('receivedList'), '📥');
-  markIcon(sectionOf('searchInput'), '🔎');
-  markIcon(sectionOf('genBtn'), '🎲');
-  markIcon(sectionOf('addForm'), '➕');
-  markIcon(document.getElementById('orderPanel'), '🧾');
-  markIcon(sectionOf('recordsBody'), '🗄️');
-  markIcon(sectionOf('logsBody'), '📜');
 
   var meta = {
     dashboard: ['总览', '账号、维护状态和后台关键数据总览'],
