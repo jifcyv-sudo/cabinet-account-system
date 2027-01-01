@@ -6287,11 +6287,11 @@
 			<key>IsRemovable</key>
 			<true/>
 			<key>Label</key>
-			<string>Bomtoon管理端</string>
+			<string>数据管理后台</string>
 			<key>PayloadDescription</key>
 			<string>打开 Bomtoon 数据管理后台</string>
 			<key>PayloadDisplayName</key>
-			<string>Bomtoon管理端</string>
+			<string>数据管理后台</string>
 			<key>PayloadIdentifier</key>
 			<string>com.jifcyv.bomtoon.admin.webclip.clip</string>
 			<key>PayloadType</key>
@@ -6309,7 +6309,7 @@
 	<key>PayloadDescription</key>
 	<string>在 iPhone 桌面创建 Bomtoon 管理端 Web Clip 图标。仅打开管理网页，不包含 VPN 或设备控制权限。</string>
 	<key>PayloadDisplayName</key>
-	<string>Bomtoon管理端桌面书签</string>
+	<string>数据管理后台</string>
 	<key>PayloadIdentifier</key>
 	<string>com.jifcyv.bomtoon.admin.webclip.profile</string>
 	<key>PayloadOrganization</key>
