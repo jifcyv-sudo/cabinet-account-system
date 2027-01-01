@@ -988,6 +988,7 @@
     }
     .appeal-card h3 { font-size: 16px; font-weight: 700; color: #222; }
     .appeal-sub { margin-top: 8px; font-size: 12.5px; line-height: 1.7; color: #666; }
+    .appeal-once-warn { color: #d93025; font-weight: 600; }
     .appeal-card textarea {
       margin-top: 12px;
       width: 100%;
@@ -2183,7 +2184,7 @@
     <div class="appeal-sheet" id="appealSheet" hidden>
       <div class="appeal-card" id="appealFormCard">
         <h3>提交申诉</h3>
-        <p class="appeal-sub">请勿发送骂人词汇。</p>
+        <p class="appeal-sub">请勿包含骂人等词汇。<span class="appeal-once-warn">（你的申诉请求只有一次，谨慎发言）</span></p>
         <textarea id="appealText" maxlength="500" placeholder="请输入内容"></textarea>
         <div class="appeal-count"><span id="appealCount">0</span>/500</div>
         <div class="appeal-actions">
