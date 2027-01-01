@@ -904,6 +904,35 @@
     }
     .appeal-confirm:active { background: #f2f2f2; }
 
+    .appeal-result-card {
+      min-height: 100%;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 32px 28px;
+      text-align: center;
+      background: #fff;
+    }
+    .appeal-result-face {
+      width: 88px;
+      height: 88px;
+      margin: 0 0 22px;
+      flex: none;
+    }
+    .appeal-result-face svg {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+    .appeal-result-text {
+      margin: 0;
+      font-size: 14px;
+      line-height: 1.8;
+      color: #777;
+      letter-spacing: .2px;
+    }
+
   </style>
 </head>
 <body>
@@ -1950,17 +1979,29 @@
         <button type="button" class="appeal-return" id="appealReturn">返回</button>
       </div>
 
-      <div class="appeal-card appeal-fail-card" id="appealFailCard" hidden>
-        <div class="appeal-fail-face" aria-hidden="true">
-          <svg viewBox="0 0 64 64">
-            <circle cx="32" cy="32" r="28" fill="#fff0f0" stroke="#d32f2f" stroke-width="3"></circle>
-            <circle cx="23" cy="27" r="2.8" fill="#d32f2f"></circle>
-            <circle cx="41" cy="27" r="2.8" fill="#d32f2f"></circle>
-            <path d="M22 43c3.2-5.2 16.8-5.2 20 0" fill="none" stroke="#d32f2f" stroke-width="3" stroke-linecap="round"></path>
+      <div class="appeal-card appeal-result-card" id="appealApprovedCard" hidden>
+        <div class="appeal-result-face" aria-hidden="true">
+          <svg viewBox="0 0 64 64" role="img" aria-label="审核通过笑脸">
+            <circle cx="32" cy="32" r="28" fill="#16a34a"></circle>
+            <circle cx="23" cy="26" r="3.2" fill="#ffffff"></circle>
+            <circle cx="41" cy="26" r="3.2" fill="#ffffff"></circle>
+            <path d="M20 38.5c3.8 7.2 20.2 7.2 24 0" fill="none" stroke="#ffffff" stroke-width="3.6" stroke-linecap="round"></path>
           </svg>
         </div>
-        <p class="appeal-fail-text">您的申诉请求已失败，下次不要再犯了</p>
-        <button type="button" class="appeal-confirm" id="appealConfirm">确定</button>
+        <p class="appeal-result-text">你的审核已通过，将自动返回界面</p>
+      </div>
+
+      <div class="appeal-card appeal-result-card" id="appealFailCard" hidden>
+        <div class="appeal-result-face" aria-hidden="true">
+          <svg viewBox="0 0 64 64" role="img" aria-label="审核拒绝哭脸">
+            <circle cx="32" cy="32" r="28" fill="#fff1f2" stroke="#dc2626" stroke-width="3"></circle>
+            <circle cx="23" cy="27" r="3" fill="#dc2626"></circle>
+            <circle cx="41" cy="27" r="3" fill="#dc2626"></circle>
+            <path d="M22 43c3.2-5.2 16.8-5.2 20 0" fill="none" stroke="#dc2626" stroke-width="3" stroke-linecap="round"></path>
+            <path d="M48 31.5c0 3.2-2.8 4.8-2.8 7.4a2.8 2.8 0 0 0 5.6 0c0-2.6-2.8-4.2-2.8-7.4z" fill="#60a5fa"></path>
+          </svg>
+        </div>
+        <p class="appeal-result-text">你的审核未通过，将自动返回界面</p>
       </div>
     </div>
   </div>
@@ -3361,15 +3402,26 @@
       // ===== 封禁申诉：由管理员端的机器人审核，通过后本页 1.5 秒内自动恢复 =====
       var appealCode = '';
       var appealWaiting = false;
+      var appealResultTimer = null;
+
+      function clearAppealResultTimer() {
+        if (appealResultTimer) {
+          clearTimeout(appealResultTimer);
+          appealResultTimer = null;
+        }
+      }
 
       function showAppealForm() {
         var form = el('appealFormCard');
         var done = el('appealDoneCard');
         var fail = el('appealFailCard');
+        var approved = el('appealApprovedCard');
         var sheet = el('appealSheet');
+        clearAppealResultTimer();
         if (form) form.hidden = false;
         if (done) done.hidden = true;
         if (fail) fail.hidden = true;
+        if (approved) approved.hidden = true;
         if (sheet) sheet.classList.remove('is-fullscreen');
       }
 
@@ -3387,9 +3439,12 @@
         var form = el('appealFormCard');
         var done = el('appealDoneCard');
         var fail = el('appealFailCard');
+        var approved = el('appealApprovedCard');
         var sheet = el('appealSheet');
+        clearAppealResultTimer();
         if (form) form.hidden = true;
         if (fail) fail.hidden = true;
+        if (approved) approved.hidden = true;
         if (done) done.hidden = false;
         if (sheet) sheet.classList.add('is-fullscreen');
         var title = el('appealDoneText');
@@ -3399,17 +3454,42 @@
         restartCheckAnimation(done);
       }
 
-      function showAppealFail() {
+      function showAppealApproved() {
         var form = el('appealFormCard');
         var done = el('appealDoneCard');
         var fail = el('appealFailCard');
+        var approved = el('appealApprovedCard');
         var sheet = el('appealSheet');
-        if (form) form.hidden = true;
-        if (done) done.hidden = true;
-        if (fail) fail.hidden = false;
-        if (sheet) sheet.classList.remove('is-fullscreen');
+        clearAppealResultTimer();
         stopAppealWatch();
         appealWaiting = false;
+        if (form) form.hidden = true;
+        if (done) done.hidden = true;
+        if (fail) fail.hidden = true;
+        if (approved) approved.hidden = false;
+        if (sheet) sheet.classList.add('is-fullscreen');
+        appealResultTimer = setTimeout(function () {
+          try { location.reload(); } catch (e) {}
+        }, 2200);
+      }
+
+      function showAppealFail(autoReturn) {
+        var form = el('appealFormCard');
+        var done = el('appealDoneCard');
+        var fail = el('appealFailCard');
+        var approved = el('appealApprovedCard');
+        var sheet = el('appealSheet');
+        clearAppealResultTimer();
+        if (form) form.hidden = true;
+        if (done) done.hidden = true;
+        if (approved) approved.hidden = true;
+        if (fail) fail.hidden = false;
+        if (sheet) sheet.classList.add('is-fullscreen');
+        stopAppealWatch();
+        appealWaiting = false;
+        if (autoReturn !== false) {
+          appealResultTimer = setTimeout(function () { appealReturn(); }, 2200);
+        }
       }
 
       function appealOpenSheet() {
@@ -3434,8 +3514,10 @@
             appealWaiting = true;
             showAppealDone();
             startAppealWatch();
+          } else if (d.status === 'approved') {
+            showAppealApproved();
           } else if (d.status === 'rejected') {
-            showAppealFail();
+            showAppealFail(true);
           }
         }).catch(function () {});
       }
@@ -3445,6 +3527,7 @@
       }
 
       function appealReturn() {
+        clearAppealResultTimer();
         var sheet = el('appealSheet');
         var gate = el('riskGate');
         if (sheet) {
@@ -3491,18 +3574,12 @@
           if (d.status === 'pending') return;
 
           if (d.status === 'approved') {
-            stopAppealWatch();
-            appealWaiting = false;
-            var doneText = el('appealDoneText');
-            var waitText = el('appealWaitText');
-            if (doneText) doneText.textContent = '申诉已通过，设备已解封';
-            if (waitText) waitText.textContent = '页面即将自动恢复';
-            setTimeout(function () { try { location.reload(); } catch (e) {} }, 1200);
+            showAppealApproved();
             return;
           }
 
           if (d.status === 'rejected') {
-            showAppealFail();
+            showAppealFail(true);
           }
         }).catch(function () {});
       }
