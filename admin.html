@@ -3441,7 +3441,7 @@ function setAddFieldError(id,message){var input=$(id),field=input&&input.closest
   var API_BASE = window.CONFIG.SUPABASE_URL + '/rest/v1/rpc/';
   var API_KEY = window.CONFIG.API_KEY;
   var SESSION_KEY = window.CONFIG.SESSION_KEY;
-  var state = { calls: [], logs: [], selectedId: null, msgTimer: null };
+  var state = { calls: [], logs: [], selectedId: null, msgTimer: null, messageReqId: 0 };
 
   function $(id) { return document.getElementById(id); }
   function esc(value) { return window.escapeHtml(value == null ? '' : String(value)); }
@@ -3565,7 +3565,9 @@ function setAddFieldError(id,message){var input=$(id),field=input&&input.closest
   }
 
   async function loadWorkspaceMessages(id) {
+    var reqId = ++state.messageReqId;
     var rows = await rpc('support_admin_messages', { p_session_id: id });
+    if (reqId !== state.messageReqId || state.selectedId !== id) return;
     renderMessages($('supportMessages'), rows || []);
   }
 

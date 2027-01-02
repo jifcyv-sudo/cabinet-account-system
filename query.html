@@ -4425,6 +4425,7 @@
     var supportState = loadSupportState();
     var supportPollTimer = null;
     var supportLastMsgId = 0;
+    var supportPollInFlight = false;
 
     function getSupportDeviceId() {
       try {
@@ -4485,9 +4486,11 @@
       return /^5$/.test(String(text || '').trim()) || /人工客服|传呼人工|传唤人工/.test(String(text || ''));
     }
 
-    function addSystemMessage(text) {
+    function addSystemMessage(text, messageId) {
+      if (messageId && messages.querySelector('[data-message-id="' + messageId + '"]')) return;
       var row = document.createElement('div');
       row.className = 'cs-system';
+      if (messageId) row.dataset.messageId = String(messageId);
       var span = document.createElement('span');
       span.textContent = text;
       row.appendChild(span);
@@ -4495,9 +4498,11 @@
       scrollToBottom();
     }
 
-    function addHumanMessage(text) {
+    function addHumanMessage(text, messageId) {
+      if (messageId && messages.querySelector('[data-message-id="' + messageId + '"]')) return;
       var row = document.createElement('div');
       row.className = 'cs-row bot cs-human-row';
+      if (messageId) row.dataset.messageId = String(messageId);
       var avatar = document.createElement('div');
       avatar.className = 'cs-bot-avatar';
       var img = document.createElement('img');
@@ -4574,22 +4579,25 @@
 
     function renderSupportMessage(message) {
       if (!message) return;
-      if (message.sender === 'system') {
-        addSystemMessage(message.content);
-      } else if (message.sender === 'admin') {
-        addHumanMessage(message.content);
-      } else if (message.sender === 'user') {
-        var existing = message.id ? messages.querySelector('[data-message-id="' + message.id + '"]') : null;
-        if (existing) {
+      var existing = message.id ? messages.querySelector('[data-message-id="' + message.id + '"]') : null;
+      if (existing) {
+        if (message.sender === 'user') {
           updateUserReceipt(existing, message.read_at, supportState.status);
-        } else {
-          addUserHumanMessage(message.content, message.id, message.read_at);
         }
+        return;
+      }
+      if (message.sender === 'system') {
+        addSystemMessage(message.content, message.id);
+      } else if (message.sender === 'admin') {
+        addHumanMessage(message.content, message.id);
+      } else if (message.sender === 'user') {
+        addUserHumanMessage(message.content, message.id, message.read_at);
       }
     }
 
     async function pollSupport() {
-      if (!supportState.sessionId || panel.hidden) return;
+      if (!supportState.sessionId || panel.hidden || document.hidden || supportPollInFlight) return;
+      supportPollInFlight = true;
       try {
         var data = await supportRpc('support_user_poll', {
           p_session_id: supportState.sessionId,
@@ -4614,6 +4622,8 @@
         }
       } catch (e) {
         if (/会话不存在|已失效|已结束/.test(String(e.message || ''))) resetSupportSession();
+      } finally {
+        supportPollInFlight = false;
       }
     }
 

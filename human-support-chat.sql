@@ -35,6 +35,19 @@ create index if not exists support_messages_session_idx
 alter table public.support_messages
   add column if not exists read_at timestamptz;
 
+-- 同一通人工会话里，介入/退出系统提示只允许保留一条
+delete from public.support_messages a
+using public.support_messages b
+where a.ctid < b.ctid
+  and a.session_id = b.session_id
+  and a.sender = b.sender
+  and a.content = b.content
+  and a.sender = 'system';
+
+create unique index if not exists support_messages_system_unique
+  on public.support_messages (session_id, sender, content)
+  where sender = 'system';
+
 alter table public.support_sessions enable row level security;
 alter table public.support_messages enable row level security;
 
@@ -306,7 +319,8 @@ begin
     where m.session_id = p_session_id
       and m.sender = 'system'
       and m.content = '系统：人工客服已介入'
-  );
+  )
+  on conflict do nothing;
 
   update public.support_sessions
   set last_message_at = now()
@@ -434,7 +448,8 @@ begin
     where m.session_id = p_session_id
       and m.sender = 'system'
       and m.content = '系统：人工客服已退出'
-  );
+  )
+  on conflict do nothing;
 
   update public.support_sessions
   set last_message_at = now()
