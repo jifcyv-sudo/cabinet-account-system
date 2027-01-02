@@ -2,7 +2,7 @@
 <html lang="zh-CN">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <title>数据管理后台</title>
 <style>
   * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -946,13 +946,14 @@ tbody tr:hover td{background:#f8fbff!important;}
   .support-chat-head span { display:block; color:#64748b; font-size:12px; line-height:1.5; }
   .support-messages { height:430px; overflow-y:auto; padding:13px; display:flex; flex-direction:column; gap:8px; background:#f6f8f7; }
   .support-msg { max-width:78%; padding:8px 11px; border-radius:12px; font-size:13px; line-height:1.6; white-space:pre-wrap; word-break:break-word; }
-  .support-msg.user { align-self:flex-end; background:#0e9f6e; color:#fff; border-bottom-right-radius:4px; }
-  .support-msg.admin { align-self:flex-start; background:#fff; border:1px solid #e2e8f0; color:#1f2937; border-bottom-left-radius:4px; }
+  .support-msg.user { align-self:flex-start; background:#fff; border:1px solid #e2e8f0; color:#1f2937; border-bottom-left-radius:4px; }
+  .support-msg.admin { align-self:flex-end; background:#0e9f6e; color:#fff; border-bottom-right-radius:4px; }
   .support-msg.system { align-self:center; max-width:92%; background:#f8fafc; border:1px solid #cbd5e1; color:#94a3b8; font-size:12px; text-align:center; border-radius:8px; padding:4px 10px; }
   .support-msg-wrap { display:flex; flex-direction:column; max-width:78%; min-width:0; }
-  .support-msg-wrap.user { align-self:flex-end; align-items:flex-end; }
-  .support-msg-wrap.admin { align-self:flex-start; align-items:flex-start; }
+  .support-msg-wrap.user { align-self:flex-start; align-items:flex-start; }
+  .support-msg-wrap.admin { align-self:flex-end; align-items:flex-end; }
   .support-msg-wrap .support-msg { max-width:100%; }
+  .support-msg-wrap.admin .support-read { text-align:right; }
   .support-read { min-height:14px; margin:3px 4px 0; font-size:10px; line-height:1.2; color:#94a3b8; }
   .support-read.read { color:#047857; }
   .support-input-bar { display:flex; gap:8px; padding:10px; border-top:1px solid #e2e8f0; background:#fff; }
@@ -966,7 +967,7 @@ tbody tr:hover td{background:#f8fbff!important;}
   .support-chat-actions { display:flex; align-items:center; gap:8px; flex:none; }
   .support-workspace.fullscreen {
     position:fixed; left:0; right:0; top:0; bottom:auto; z-index:10000;
-    margin:0; border:0; border-radius:0;
+    margin:0; border:0; border-radius:0; overflow:hidden;
     height:100vh; height:100dvh; max-height:100dvh;
     display:flex; flex-direction:column;
     background:#f6f8f7;
@@ -3682,11 +3683,14 @@ function setAddFieldError(id,message){var input=$(id),field=input&&input.closest
     if (box) box.hidden = true;
   }
 
+  var supportLockScrollY = 0;
+
   function updateSupportViewport() {
     var workspace = $('supportWorkspace');
     if (!workspace || !workspace.classList.contains('fullscreen')) return;
     var viewport = window.visualViewport;
-    var keyboardOpen = !!(viewport && window.innerHeight - viewport.height > 80);
+    var inputFocused = document.activeElement === $('supportInput');
+    var keyboardOpen = !!(viewport && inputFocused && window.innerHeight - viewport.height > 80);
     if (keyboardOpen) {
       workspace.style.top = '0px';
       workspace.style.height = viewport.height + 'px';
@@ -3699,17 +3703,28 @@ function setAddFieldError(id,message){var input=$(id),field=input&&input.closest
   }
 
   function lockSupportPageScroll() {
+    supportLockScrollY = window.scrollY || window.pageYOffset || 0;
     document.documentElement.style.overflow = 'hidden';
-    document.body.style.overflow = 'hidden';
+    document.body.style.position = 'fixed';
+    document.body.style.top = '-' + supportLockScrollY + 'px';
+    document.body.style.left = '0';
+    document.body.style.right = '0';
+    document.body.style.width = '100%';
   }
 
   function unlockSupportPageScroll() {
     document.documentElement.style.overflow = '';
-    document.body.style.overflow = '';
+    document.body.style.position = '';
+    document.body.style.top = '';
+    document.body.style.left = '';
+    document.body.style.right = '';
+    document.body.style.width = '';
+    window.scrollTo(0, supportLockScrollY);
   }
 
   function openSupportWorkspace() {
     var workspace = $('supportWorkspace');
+    if (workspace.parentElement !== document.body) document.body.appendChild(workspace);
     workspace.hidden = false;
     workspace.classList.add('fullscreen');
     lockSupportPageScroll();
@@ -3846,9 +3861,13 @@ function setAddFieldError(id,message){var input=$(id),field=input&&input.closest
   $('supportInput').addEventListener('focus', function () {
     setTimeout(updateSupportViewport, 60);
     setTimeout(function () {
+      updateSupportViewport();
       var box = $('supportMessages');
       if (box) box.scrollTop = box.scrollHeight;
     }, 320);
+  });
+  $('supportInput').addEventListener('blur', function () {
+    setTimeout(updateSupportViewport, 120);
   });
   $('supportLogClose').addEventListener('click', function () { $('supportLogDetail').hidden = true; });
 
@@ -3883,6 +3902,9 @@ function setAddFieldError(id,message){var input=$(id),field=input&&input.closest
   $('supportForm').addEventListener('submit', function (event) {
     event.preventDefault();
     sendSupportMessage();
+  });
+  $('supportSendBtn').addEventListener('mousedown', function (event) {
+    event.preventDefault();
   });
   $('supportSendBtn').addEventListener('click', function (event) {
     event.preventDefault();
