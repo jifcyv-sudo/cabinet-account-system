@@ -1209,10 +1209,25 @@
       border-radius: 8px;
       text-align: center;
     }
-    .cs-human-wrap { min-width: 0; max-width: 78%; }
+    .cs-human-wrap {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      flex: 1 1 auto;
+      min-width: 0;
+      max-width: calc(100% - 40px);
+    }
+    .cs-human-wrap .cs-bubble { width: fit-content; max-width: 100%; }
     .cs-human-tag { margin: 0 0 3px 2px; font-size: 10px; line-height: 1; color: #64748b; }
-    .cs-user-wrap { display: flex; flex-direction: column; align-items: flex-end; min-width: 0; max-width: 78%; }
-    .cs-user-wrap .cs-bubble { max-width: 100%; }
+    .cs-user-wrap {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      flex: 0 1 auto;
+      min-width: 0;
+      max-width: 82%;
+    }
+    .cs-user-wrap .cs-bubble { width: fit-content; max-width: 100%; }
     .cs-read { min-height: 14px; margin: 3px 4px 0; font-size: 10px; line-height: 1.2; color: #94a3b8; text-align: right; }
     .cs-read.read { color: #0e9f6e; }
     .cs-read[hidden] { display: none; }

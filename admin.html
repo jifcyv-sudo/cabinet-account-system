@@ -965,9 +965,9 @@ tbody tr:hover td{background:#f8fbff!important;}
   .support-log-detail-head { display:flex; justify-content:space-between; align-items:center; gap:10px; padding:11px 13px; border-bottom:1px solid #e2e8f0; background:#f8fafc; }
   .support-chat-actions { display:flex; align-items:center; gap:8px; flex:none; }
   .support-workspace.fullscreen {
-    position:fixed; inset:0; z-index:10000;
+    position:fixed; left:0; right:0; top:0; bottom:auto; z-index:10000;
     margin:0; border:0; border-radius:0;
-    height:100dvh; max-height:100dvh;
+    height:100vh; height:100dvh; max-height:100dvh;
     display:flex; flex-direction:column;
     background:#f6f8f7;
   }
@@ -995,6 +995,8 @@ tbody tr:hover td{background:#f8fbff!important;}
     .support-chat-actions { width:100%; justify-content:flex-end; }
     .support-chat-actions .btn { padding:8px 11px; font-size:12px; }
     .support-workspace.fullscreen .support-chat-head { flex-wrap:wrap; }
+    .support-input-bar input { font-size:16px; }
+    .support-input-bar { padding-bottom:max(10px, env(safe-area-inset-bottom)); }
   }
 
 </style>
@@ -3678,11 +3680,35 @@ function setAddFieldError(id,message){var input=$(id),field=input&&input.closest
     if (box) box.hidden = true;
   }
 
+  function updateSupportViewport() {
+    var workspace = $('supportWorkspace');
+    if (!workspace || !workspace.classList.contains('fullscreen')) return;
+    var viewport = window.visualViewport;
+    var height = viewport ? viewport.height : window.innerHeight;
+    var top = viewport ? viewport.offsetTop : 0;
+    workspace.style.top = top + 'px';
+    workspace.style.height = height + 'px';
+    workspace.style.maxHeight = height + 'px';
+  }
+
+  function lockSupportPageScroll() {
+    document.documentElement.style.overflow = 'hidden';
+    document.body.style.overflow = 'hidden';
+  }
+
+  function unlockSupportPageScroll() {
+    document.documentElement.style.overflow = '';
+    document.body.style.overflow = '';
+  }
+
   function openSupportWorkspace() {
     var workspace = $('supportWorkspace');
     workspace.hidden = false;
     workspace.classList.add('fullscreen');
+    lockSupportPageScroll();
+    updateSupportViewport();
     requestAnimationFrame(function () {
+      updateSupportViewport();
       var box = $('supportMessages');
       if (box) box.scrollTop = box.scrollHeight;
     });
@@ -3692,6 +3718,10 @@ function setAddFieldError(id,message){var input=$(id),field=input&&input.closest
     var workspace = $('supportWorkspace');
     workspace.classList.remove('fullscreen');
     workspace.hidden = true;
+    workspace.style.top = '';
+    workspace.style.height = '';
+    workspace.style.maxHeight = '';
+    unlockSupportPageScroll();
   }
 
   async function joinSession(id) {
@@ -3801,6 +3831,19 @@ function setAddFieldError(id,message){var input=$(id),field=input&&input.closest
   $('supportLogRefresh').addEventListener('click', function () { loadLogs(false); });
   $('supportEndBtn').addEventListener('click', endSession);
   $('supportBackBtn').addEventListener('click', function () { closeSupportWorkspace(); });
+  if (window.visualViewport) {
+    window.visualViewport.addEventListener('resize', updateSupportViewport);
+    window.visualViewport.addEventListener('scroll', updateSupportViewport);
+  }
+  window.addEventListener('resize', updateSupportViewport);
+  window.addEventListener('orientationchange', function () { setTimeout(updateSupportViewport, 300); });
+  $('supportInput').addEventListener('focus', function () {
+    setTimeout(updateSupportViewport, 60);
+    setTimeout(function () {
+      var box = $('supportMessages');
+      if (box) box.scrollTop = box.scrollHeight;
+    }, 320);
+  });
   $('supportLogClose').addEventListener('click', function () { $('supportLogDetail').hidden = true; });
 
   $('supportCallList').addEventListener('click', function (event) {
@@ -3824,6 +3867,7 @@ function setAddFieldError(id,message){var input=$(id),field=input&&input.closest
     try {
       await rpc('support_admin_send', { p_session_id: state.selectedId, p_content: content });
       await loadWorkspaceMessages(state.selectedId);
+      updateSupportViewport();
     } catch (err) {
       input.value = content;
       if (window.toast) window.toast(err.message);
