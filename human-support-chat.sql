@@ -39,8 +39,9 @@ alter table public.support_sessions
   add column if not exists device_info jsonb;
 alter table public.support_sessions
   add column if not exists ip_location text;
+-- 公网 IP 不再保存；如果之前执行过旧版补丁，这里自动删除该字段
 alter table public.support_sessions
-  add column if not exists public_ip text;
+  drop column if exists public_ip;
 
 -- 同一通人工会话里，介入/退出系统提示只允许保留一条
 delete from public.support_messages a
@@ -63,13 +64,13 @@ revoke all on public.support_messages from public, anon, authenticated;
 
 -- ---------- 用户端：发起呼叫 ----------
 drop function if exists public.support_user_start(text, text);
+drop function if exists public.support_user_start(text, text, jsonb, text, text);
 
 create or replace function public.support_user_start(
   p_platform text,
   p_device_id text,
   p_device_info jsonb default null,
-  p_ip_location text default null,
-  p_public_ip text default null
+  p_ip_location text default null
 )
 returns uuid
 language plpgsql
@@ -97,22 +98,20 @@ begin
 
   if v_id is null then
     insert into public.support_sessions (
-      platform, device_id, ip, device_info, ip_location, public_ip
+      platform, device_id, ip, device_info, ip_location
     )
     values (
       p_platform,
       p_device_id,
       host(inet_client_addr()),
       p_device_info,
-      nullif(btrim(p_ip_location), ''),
-      nullif(btrim(p_public_ip), '')
+      nullif(btrim(p_ip_location), '')
     )
     returning id into v_id;
   else
     update public.support_sessions
     set device_info = coalesce(p_device_info, device_info),
-        ip_location = coalesce(nullif(btrim(p_ip_location), ''), ip_location),
-        public_ip = coalesce(nullif(btrim(p_public_ip), ''), public_ip)
+        ip_location = coalesce(nullif(btrim(p_ip_location), ''), ip_location)
     where id = v_id;
   end if;
 
@@ -122,14 +121,14 @@ $$;
 
 -- ---------- 用户端：轮询会话和新消息 ----------
 drop function if exists public.support_user_poll(uuid, text, bigint);
+drop function if exists public.support_user_poll(uuid, text, bigint, jsonb, text, text);
 
 create or replace function public.support_user_poll(
   p_session_id uuid,
   p_device_id text,
   p_after_id bigint default 0,
   p_device_info jsonb default null,
-  p_ip_location text default null,
-  p_public_ip text default null
+  p_ip_location text default null
 )
 returns jsonb
 language plpgsql
@@ -150,12 +149,10 @@ begin
   end if;
 
   if p_device_info is not null
-     or nullif(btrim(coalesce(p_ip_location, '')), '') is not null
-     or nullif(btrim(coalesce(p_public_ip, '')), '') is not null then
+     or nullif(btrim(coalesce(p_ip_location, '')), '') is not null then
     update public.support_sessions
     set device_info = coalesce(p_device_info, device_info),
-        ip_location = coalesce(nullif(btrim(p_ip_location), ''), ip_location),
-        public_ip = coalesce(nullif(btrim(p_public_ip), ''), public_ip)
+        ip_location = coalesce(nullif(btrim(p_ip_location), ''), ip_location)
     where id = p_session_id;
   end if;
 
@@ -284,7 +281,6 @@ begin
       'ip', s.ip,
       'device_info', s.device_info,
       'ip_location', s.ip_location,
-      'public_ip', s.public_ip,
       'status', s.status,
       'admin_email', s.admin_email,
       'created_at', s.created_at,
@@ -500,11 +496,11 @@ end;
 $$;
 
 -- ---------- 权限：用户端可调用用户函数，管理端函数仅登录用户 ----------
-revoke execute on function public.support_user_start(text, text, jsonb, text, text) from public;
-revoke execute on function public.support_user_poll(uuid, text, bigint, jsonb, text, text) from public;
+revoke execute on function public.support_user_start(text, text, jsonb, text) from public;
+revoke execute on function public.support_user_poll(uuid, text, bigint, jsonb, text) from public;
 revoke execute on function public.support_user_send(uuid, text, text) from public;
-grant execute on function public.support_user_start(text, text, jsonb, text, text) to anon, authenticated;
-grant execute on function public.support_user_poll(uuid, text, bigint, jsonb, text, text) to anon, authenticated;
+grant execute on function public.support_user_start(text, text, jsonb, text) to anon, authenticated;
+grant execute on function public.support_user_poll(uuid, text, bigint, jsonb, text) to anon, authenticated;
 grant execute on function public.support_user_send(uuid, text, text) to anon, authenticated;
 
 revoke execute on function public.support_require_admin() from public;

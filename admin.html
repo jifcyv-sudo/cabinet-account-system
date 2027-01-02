@@ -3532,9 +3532,6 @@ function setAddFieldError(id,message){var input=$(id),field=input&&input.closest
   function locationLabel(item) {
     return (item && item.ip_location) || '暂无归属地';
   }
-  function ipLabel(item) {
-    return (item && (item.public_ip || item.ip)) || '未获取';
-  }
   function statusInfo(status) {
     if (status === 'active') return '<span class="support-badge active">人工聊天中</span>';
     if (status === 'ended') return '<span class="support-badge ended">已结束</span>';
@@ -3578,8 +3575,7 @@ function setAddFieldError(id,message){var input=$(id),field=input&&input.closest
           '<div class="support-call-title">' + esc(platformName(item.platform)) + statusInfo(item.status) + '</div>' +
           '<div class="support-call-meta">设备：' + esc(deviceLabel(item)) +
             '（' + esc(shortDevice(item.device_id)) + '）<br>' +
-            '归属地：' + esc(locationLabel(item)) +
-            '　IP：' + esc(ipLabel(item)) + '<br>' +
+            '归属地：' + esc(locationLabel(item)) + '<br>' +
             '呼叫时间：' + esc(fmt(item.created_at)) +
             (item.joined_at ? '　介入时间：' + esc(fmt(item.joined_at)) : '') +
             (item.admin_email ? '<br>客服：' + esc(item.admin_email) : '') +
@@ -3784,7 +3780,7 @@ function setAddFieldError(id,message){var input=$(id),field=input&&input.closest
       state.selectedId = id;
       $('supportChatTitle').textContent = platformName(session.platform) + ' · 人工聊天';
       $('supportChatMeta').textContent = '设备：' + deviceLabel(session) +
-        '　归属地：' + locationLabel(session) + '　IP：' + ipLabel(session);
+        '　归属地：' + locationLabel(session);
       setSupportJoinStep('profile', 'done');
 
       setSupportJoinStep('messages', 'active');

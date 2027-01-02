@@ -4532,7 +4532,6 @@
           location = data.country || '未知地区';
         }
         return {
-          publicIp: data.ip || '',
           location: location,
           country: data.country || '',
           region: data.region || '',
@@ -4550,8 +4549,7 @@
       var geo = await fetchSupportIpProfile();
       return {
         device: device,
-        location: geo ? geo.location : '',
-        publicIp: geo ? geo.publicIp : ''
+        location: geo ? geo.location : ''
       };
     }
 
@@ -4765,8 +4763,7 @@
         p_platform: page,
         p_device_id: supportDeviceId,
         p_device_info: profile.device,
-        p_ip_location: profile.location,
-        p_public_ip: profile.publicIp
+        p_ip_location: profile.location
       };
       var sessionId;
       try {
