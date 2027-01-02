@@ -960,6 +960,194 @@
       color: #b91c1c;
     }
 
+  
+    /* ===== 右下角客服机器人 ===== */
+    .cs-fab {
+      position: fixed;
+      right: 12px;
+      bottom: calc(14px + env(safe-area-inset-bottom));
+      z-index: 1000;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 4px;
+      padding: 0;
+      border: 0;
+      background: transparent;
+      cursor: pointer;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .cs-fab[hidden] { display: none; }
+    .cs-fab-icon {
+      width: 54px;
+      height: 54px;
+      display: grid;
+      place-items: center;
+      border-radius: 15px;
+      color: #fff;
+      background: linear-gradient(145deg, #12a875, #0b7d56);
+      border: 1px solid rgba(255,255,255,.35);
+      box-shadow: 0 10px 24px rgba(14,159,110,.28);
+    }
+    .cs-fab-icon svg { width: 27px; height: 27px; }
+    .cs-fab-label {
+      padding: 4px 8px;
+      border: 1px solid #e2e8f0;
+      border-radius: 999px;
+      background: rgba(255,255,255,.94);
+      box-shadow: 0 4px 12px rgba(15,23,42,.08);
+      color: #334155;
+      font-size: 11px;
+      line-height: 1;
+      white-space: nowrap;
+    }
+    .cs-panel {
+      position: fixed;
+      right: 12px;
+      bottom: 86px;
+      z-index: 3400;
+      width: min(390px, calc(100vw - 24px));
+      height: min(640px, calc(100dvh - 112px));
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      background: #fff;
+      border: 1px solid #e2e8f0;
+      border-radius: 18px;
+      box-shadow: 0 24px 70px rgba(15,23,42,.24);
+    }
+    .cs-panel[hidden] { display: none !important; }
+    .cs-header {
+      flex: none;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 12px 14px;
+      color: #fff;
+      background: linear-gradient(135deg, #0e9f6e, #0b7d56);
+    }
+    .cs-header-avatar {
+      width: 34px;
+      height: 34px;
+      display: grid;
+      place-items: center;
+      flex: none;
+      border-radius: 11px;
+      background: rgba(255,255,255,.18);
+    }
+    .cs-header-avatar svg { width: 20px; height: 20px; }
+    .cs-header-title { font-size: 15px; font-weight: 800; line-height: 1.2; }
+    .cs-header-subtitle { margin-top: 2px; font-size: 11px; opacity: .86; }
+    .cs-close {
+      width: 32px;
+      height: 32px;
+      margin-left: auto;
+      border: 0;
+      border-radius: 10px;
+      background: rgba(255,255,255,.16);
+      color: #fff;
+      font-size: 20px;
+      line-height: 1;
+      cursor: pointer;
+    }
+    .cs-messages {
+      flex: 1;
+      min-height: 0;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      padding: 14px 12px;
+      background: #f6f8f7;
+      scroll-behavior: smooth;
+    }
+    .cs-row { display: flex; align-items: flex-end; gap: 8px; max-width: 100%; }
+    .cs-row.user { justify-content: flex-end; }
+    .cs-bot-avatar {
+      width: 30px;
+      height: 30px;
+      display: grid;
+      place-items: center;
+      flex: none;
+      border-radius: 10px;
+      background: #e7f5ef;
+      color: #0b7d56;
+      font-size: 12px;
+      font-weight: 800;
+    }
+    .cs-bubble {
+      max-width: 78%;
+      padding: 10px 12px;
+      border-radius: 14px;
+      font-size: 14px;
+      line-height: 1.65;
+      word-break: break-word;
+      white-space: pre-wrap;
+      box-shadow: 0 2px 8px rgba(15,23,42,.05);
+    }
+    .cs-row.bot .cs-bubble {
+      background: #fff;
+      border: 1px solid #e6ece9;
+      border-bottom-left-radius: 4px;
+      color: #26322e;
+    }
+    .cs-row.user .cs-bubble {
+      background: #0e9f6e;
+      border-bottom-right-radius: 4px;
+      color: #fff;
+    }
+    .cs-typing .cs-bubble { color: #64748b; }
+    .cs-input-bar {
+      flex: none;
+      display: flex;
+      gap: 8px;
+      padding: 10px 12px calc(10px + env(safe-area-inset-bottom));
+      border-top: 1px solid #e6ece9;
+      background: #fff;
+    }
+    .cs-input {
+      flex: 1;
+      min-width: 0;
+      height: 42px;
+      padding: 0 14px;
+      border: 1px solid #dce5e1;
+      border-radius: 999px;
+      outline: none;
+      background: #f8faf9;
+      color: #17211d;
+      font-size: 14px;
+    }
+    .cs-input:focus {
+      border-color: #0e9f6e;
+      background: #fff;
+      box-shadow: 0 0 0 3px rgba(14,159,110,.13);
+    }
+    .cs-send {
+      width: 42px;
+      height: 42px;
+      display: grid;
+      place-items: center;
+      flex: none;
+      border: 0;
+      border-radius: 13px;
+      background: #0e9f6e;
+      color: #fff;
+      cursor: pointer;
+    }
+    .cs-send:disabled { background: #b9cfc6; cursor: not-allowed; }
+    .cs-send svg { width: 19px; height: 19px; }
+    @media (max-width: 480px) {
+      .cs-panel {
+        right: 0;
+        bottom: 0;
+        width: 100vw;
+        height: 100dvh;
+        max-height: none;
+        border: 0;
+        border-radius: 0;
+      }
+    }
+
   </style>
 </head>
 <body>
@@ -3883,5 +4071,211 @@
       }, true);
     })();
   </script>
+  <!-- ===== 右下角客服机器人 ===== -->
+  <button class="cs-fab" id="csFab" data-page="query" type="button" aria-label="联系客服">
+    <span class="cs-fab-icon" aria-hidden="true">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M4 13v-1a8 8 0 0 1 16 0v1"></path>
+        <rect x="3" y="13" width="4" height="7" rx="2"></rect>
+        <rect x="17" y="13" width="4" height="7" rx="2"></rect>
+        <path d="M20 20a4 4 0 0 1-4 3h-3"></path>
+      </svg>
+    </span>
+    <span class="cs-fab-label">联系客服</span>
+  </button>
+
+  <section class="cs-panel" id="csPanel" hidden role="dialog" aria-label="客服机器人">
+    <header class="cs-header">
+      <span class="cs-header-avatar" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M4 13v-1a8 8 0 0 1 16 0v1"></path>
+          <rect x="3" y="13" width="4" height="7" rx="2"></rect>
+          <rect x="17" y="13" width="4" height="7" rx="2"></rect>
+          <path d="M20 20a4 4 0 0 1-4 3h-3"></path>
+        </svg>
+      </span>
+      <div>
+        <div class="cs-header-title">小宋客服机器人</div>
+        <div class="cs-header-subtitle">在线智能客服</div>
+      </div>
+      <button class="cs-close" id="csClose" type="button" aria-label="关闭客服窗口">×</button>
+    </header>
+    <div class="cs-messages" id="csMessages" aria-live="polite"></div>
+    <form class="cs-input-bar" id="csForm">
+      <input class="cs-input" id="csInput" type="text" maxlength="300" autocomplete="off" placeholder="请输入问题…">
+      <button class="cs-send" id="csSend" type="submit" aria-label="发送" disabled>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M22 2 11 13"></path>
+          <path d="M22 2 15 22l-4-9-9-4 20-7z"></path>
+        </svg>
+      </button>
+    </form>
+  </section>
+
+  <script>
+  (function () {
+    var widget = document.getElementById('csFab');
+    if (!widget) return;
+    var panel = document.getElementById('csPanel');
+    var messages = document.getElementById('csMessages');
+    var form = document.getElementById('csForm');
+    var input = document.getElementById('csInput');
+    var sendBtn = document.getElementById('csSend');
+    var closeBtn = document.getElementById('csClose');
+    var page = widget.getAttribute('data-page') || 'query';
+    var replyTimer = null;
+
+    var greetings = {
+      query: '🎉欢迎使用小宋YYDS服务站台🎉\n如果您遇到一些问题可进行聊天发送\n\n您是遇到了以下种情况吗：\n1卡密查询失败\n2为什么被封禁了\n3卡密查询完成后我该怎么使用账号\n4 bug问题\n5其他',
+      submit: '🎉欢迎使用小宋YYDS服务站台🎉\n如果您遇到一些问题可进行聊天发送\n\n您是遇到了以下种情况吗：\n1我该怎么使用\n2为什么发送失败\n3我的信息会不会被泄漏\n4 为什么邮箱格式不正确\n5其他'
+    };
+
+    var answers = {
+      query: {
+        one: '请先核对卡密是否为12位、前两位是否为XS，并且输入时没有空格。若仍查询失败，请保留页面提示和卡密格式，联系管理员核实；不要短时间内反复尝试，以免触发风控。',
+        two: '封禁通常是因为系统检测到抓包、代理/VPN、频繁试卡、批量查询、高频请求或网络环境异常。你可以在封禁页点击“我要申诉”，如实说明情况，机器人会结合后台封禁记录进行审核。',
+        three: '查询成功后，页面会显示对应的柜号和账号信息。请按照页面展示的账号、密码登录对应平台；如果无法登录或信息有误，请保留截图并联系管理员处理。',
+        four: '请描述具体操作步骤、手机型号、浏览器名称和页面报错，例如“输入卡密后点击查询没有反应”。不要在客服窗口发送密码、卡密或验证码。',
+        five: '请把具体问题、出现时间和页面提示发出来。涉及账号、卡密或密码时，不要在聊天里发送完整敏感信息，管理员会在后台核实。'
+      },
+      submit: {
+        one: '在提交端填写需要提交的密码和账号邮箱，邮箱格式正确后点击“提交”。提交成功后会生成订单编号，后台会收到这条订单记录。',
+        two: '发送失败常见原因包括网络波动、邮箱格式不正确、必填项为空、请求超时或服务器暂时繁忙。请先检查邮箱格式和网络后重试；如果仍失败，请保留页面提示并联系管理员。',
+        three: '提交内容只用于订单和账号处理、后台审核，页面不会把你的邮箱或密码公开展示。也请不要在客服聊天里重复发送密码、验证码等敏感信息。',
+        four: '邮箱需要包含“@”和域名，例如 name@example.com；中间不能有空格，也不能有中文逗号或多个“@”。修改后输入框会自动校验，格式正确后才能提交。',
+        five: '请描述具体问题、操作步骤和页面提示，最好附上截图。不要在客服窗口发送密码、验证码或完整卡密。'
+      }
+    };
+
+    function scrollToBottom() {
+      messages.scrollTop = messages.scrollHeight;
+    }
+
+    function addMessage(role, text) {
+      var row = document.createElement('div');
+      row.className = 'cs-row ' + role;
+      if (role === 'bot') {
+        var avatar = document.createElement('div');
+        avatar.className = 'cs-bot-avatar';
+        avatar.textContent = '客';
+        row.appendChild(avatar);
+      }
+      var bubble = document.createElement('div');
+      bubble.className = 'cs-bubble';
+      bubble.textContent = text;
+      row.appendChild(bubble);
+      messages.appendChild(row);
+      scrollToBottom();
+      return row;
+    }
+
+    function removeTyping() {
+      var typing = messages.querySelector('.cs-typing');
+      if (typing && typing.parentNode) typing.parentNode.removeChild(typing);
+    }
+
+    function showTyping() {
+      removeTyping();
+      var row = document.createElement('div');
+      row.className = 'cs-row bot cs-typing';
+      var avatar = document.createElement('div');
+      avatar.className = 'cs-bot-avatar';
+      avatar.textContent = '客';
+      var bubble = document.createElement('div');
+      bubble.className = 'cs-bubble';
+      bubble.textContent = '正在输入…';
+      row.appendChild(avatar);
+      row.appendChild(bubble);
+      messages.appendChild(row);
+      scrollToBottom();
+    }
+
+    function pickAnswer(text) {
+      var raw = String(text || '').trim();
+      var t = raw.toLowerCase().replace(/\s+/g, '');
+      var list = answers[page] || answers.query;
+
+      if (/^[1-5]$/.test(raw)) {
+        return list[['one', 'two', 'three', 'four', 'five'][Number(raw) - 1]];
+      }
+
+      if (page === 'query') {
+        if (/卡密|查询失败|查不到|无法查询|错误卡/.test(t)) return list.one;
+        if (/封禁|封了|为什么封|申诉|抓包|代理|vpn|梯子|风险/.test(t)) return list.two;
+        if (/怎么用|如何使用|使用账号|登录|账号信息|拿到账号/.test(t)) return list.three;
+        if (/bug|报错|故障|失灵|闪退|打不开|没反应/.test(t)) return list.four;
+      } else {
+        if (/怎么用|如何使用|使用教程|操作|教程/.test(t)) return list.one;
+        if (/发送失败|提交失败|发送不了|提交不了|失败|网络|超时/.test(t)) return list.two;
+        if (/泄漏|泄露|隐私|安全|信息安全|会不会.*信息/.test(t)) return list.three;
+        if (/邮箱|格式|@|email/.test(t)) return list.four;
+      }
+      return list.five;
+    }
+
+    function updateSendButton() {
+      sendBtn.disabled = !input.value.trim() || !!replyTimer;
+    }
+
+    function resetChat() {
+      if (replyTimer) {
+        clearTimeout(replyTimer);
+        replyTimer = null;
+      }
+      removeTyping();
+      messages.innerHTML = '';
+      input.value = '';
+      updateSendButton();
+      addMessage('bot', greetings[page] || greetings.query);
+    }
+
+    function openPanel() {
+      panel.hidden = false;
+      widget.hidden = true;
+      resetChat();
+      setTimeout(function () { try { input.focus(); } catch (e) {} }, 260);
+    }
+
+    function closePanel() {
+      panel.hidden = true;
+      widget.hidden = false;
+      if (replyTimer) {
+        clearTimeout(replyTimer);
+        replyTimer = null;
+      }
+      removeTyping();
+      try { input.blur(); } catch (e) {}
+    }
+
+    widget.addEventListener('click', openPanel);
+    closeBtn.addEventListener('click', closePanel);
+
+    input.addEventListener('input', updateSendButton);
+    input.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape') closePanel();
+    });
+
+    form.addEventListener('submit', function (e) {
+      e.preventDefault();
+      var text = input.value.trim();
+      if (!text || replyTimer) return;
+
+      addMessage('user', text);
+      input.value = '';
+      updateSendButton();
+      showTyping();
+
+      var delay = 650 + Math.random() * 550;
+      replyTimer = setTimeout(function () {
+        removeTyping();
+        addMessage('bot', pickAnswer(text));
+        replyTimer = null;
+        updateSendButton();
+        try { input.focus(); } catch (err) {}
+      }, delay);
+    });
+  })();
+  </script>
+
 </body>
 </html>
