@@ -64,14 +64,12 @@ as $$
 declare
   v_id bigint;
   v_code text;
-  v_fp text;
   v_content text;
   v_note text;
   v_act text;
 
   v_ban_reason text := '';
   v_ban_code text;
-  v_ban_fp text;
   v_ban_kind text := 'unknown';
 
   v_has_prof boolean;
@@ -100,11 +98,10 @@ begin
   -- 防止定时任务和手动调用同时处理同一批申诉。
   perform pg_try_advisory_xact_lock(hashtext('cabinet_auto_appeal_bot'));
 
-  for v_id, v_code, v_fp, v_content in
+  for v_id, v_code, v_content in
     select
       a.id,
       a.code,
-      a.fp,
       coalesce(a.content, '')
     from public.ban_appeals a
     where a.status = 'pending'
@@ -114,19 +111,14 @@ begin
     v_content := coalesce(v_content, '');
     v_ban_reason := '';
     v_ban_code := null;
-    v_ban_fp := null;
     v_ban_kind := 'unknown';
 
-    -- 优先按封禁代码匹配，其次按设备指纹匹配；优先取仍处于 active 的最新记录。
-    select b.reason, b.code, b.fp
-    into v_ban_reason, v_ban_code, v_ban_fp
+    -- 按申诉里的封禁代码关联原始封禁记录；优先取仍处于 active 的最新记录。
+    select b.reason, b.code
+    into v_ban_reason, v_ban_code
     from public.device_bans b
-    where (
-        coalesce(v_code, '') <> '' and b.code = v_code
-      )
-      or (
-        v_fp is not null and b.fp = v_fp
-      )
+    where coalesce(v_code, '') <> ''
+      and b.code = v_code
     order by coalesce(b.active, true) desc, b.created_at desc
     limit 1;
 
