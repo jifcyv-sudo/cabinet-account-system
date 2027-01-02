@@ -1046,7 +1046,21 @@
       display: block;
       object-fit: cover;
     }
-    .cs-header-title { font-size: 15px; font-weight: 800; line-height: 1.2; }
+    .cs-header-main { min-width: 0; flex: 1; }
+    .cs-title-line {
+      display: flex;
+      align-items: baseline;
+      flex-wrap: wrap;
+      gap: 2px 6px;
+    }
+    .cs-header-title { font-size: 15px; font-weight: 800; line-height: 1.25; }
+    .cs-header-warn {
+      color: #ff3b30;
+      font-size: 12px;
+      font-weight: 800;
+      line-height: 1.3;
+      text-shadow: 0 1px 2px rgba(0,0,0,.18);
+    }
     .cs-header-subtitle { margin-top: 2px; font-size: 11px; opacity: .86; }
     .cs-close {
       width: 32px;
@@ -1110,6 +1124,17 @@
       color: #fff;
     }
     .cs-typing .cs-bubble { color: #64748b; }
+    .cs-prof-hint {
+      flex: none;
+      padding: 7px 12px 0;
+      background: #fff;
+      color: #d4380d;
+      font-size: 11.5px;
+      font-weight: 700;
+      line-height: 1.4;
+      border-top: 1px solid #f1e3df;
+    }
+    .cs-prof-hint[hidden] { display: none; }
     .cs-input-bar {
       flex: none;
       display: flex;
@@ -4142,13 +4167,17 @@
       <span class="cs-header-avatar" aria-hidden="true">
         <img src="images/cs-avatar.webp" alt="">
       </span>
-      <div>
-        <div class="cs-header-title">小宋客服机器人</div>
+      <div class="cs-header-main">
+        <div class="cs-title-line">
+          <span class="cs-header-title">小宋客服机器人</span>
+          <span class="cs-header-warn">（请勿发送骂人等恶语词汇）</span>
+        </div>
         <div class="cs-header-subtitle">在线智能客服</div>
       </div>
       <button class="cs-close" id="csClose" type="button" aria-label="关闭客服窗口">×</button>
     </header>
     <div class="cs-messages" id="csMessages" aria-live="polite"></div>
+    <div class="cs-prof-hint" id="csProfHint" hidden>💡内容含有不文明词汇，请友好沟通</div>
     <form class="cs-input-bar" id="csForm">
       <input class="cs-input" id="csInput" type="text" maxlength="300" autocomplete="off" placeholder="请输入问题…">
       <button class="cs-send" id="csSend" type="submit" aria-label="发送" disabled>
@@ -4170,6 +4199,7 @@
     var input = document.getElementById('csInput');
     var sendBtn = document.getElementById('csSend');
     var closeBtn = document.getElementById('csClose');
+    var profHint = document.getElementById('csProfHint');
     var page = widget.getAttribute('data-page') || 'query';
     var replyTimer = null;
 
@@ -4194,6 +4224,40 @@
         five: '请描述具体问题、操作步骤和页面提示，最好附上截图。不要在客服窗口发送密码、验证码或完整卡密。'
       }
     };
+
+    var PROFANITY_WORDS = [
+      '傻逼', '煞笔', '傻比', '沙逼', '傻b', '草泥马', '操你妈', '艹你妈', '草你妈',
+      '日你妈', '你妈逼', '妈逼', '妈的', '他妈的', '他妈', '特么的', '尼玛', '你妈',
+      '狗娘养', '狗日的', '王八蛋', '杂种', '婊子', '贱货', '贱人', '人渣',
+      '卧槽', '我操', '我艹', '沃草', '卧草'
+    ];
+
+    function escapeRegExp(text) {
+      return String(text).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    }
+
+    function containsProfanity(text) {
+      var lower = String(text || '').toLowerCase();
+      for (var i = 0; i < PROFANITY_WORDS.length; i++) {
+        if (lower.indexOf(PROFANITY_WORDS[i].toLowerCase()) !== -1) return true;
+      }
+      return false;
+    }
+
+    function maskProfanity(text) {
+      var out = String(text || '');
+      PROFANITY_WORDS.forEach(function (word) {
+        var re = new RegExp(escapeRegExp(word), 'gi');
+        out = out.replace(re, function (match) {
+          return new Array(match.length + 1).join('*');
+        });
+      });
+      return out;
+    }
+
+    function updateProfHint() {
+      if (profHint) profHint.hidden = !containsProfanity(input.value);
+    }
 
     function scrollToBottom() {
       messages.scrollTop = messages.scrollHeight;
@@ -4279,6 +4343,7 @@
       removeTyping();
       messages.innerHTML = '';
       input.value = '';
+      if (profHint) profHint.hidden = true;
       updateSendButton();
       addMessage('bot', greetings[page] || greetings.query);
     }
@@ -4326,18 +4391,23 @@
     widget.addEventListener('click', openPanel);
     closeBtn.addEventListener('click', closePanel);
 
-    input.addEventListener('input', updateSendButton);
+    input.addEventListener('input', function () {
+      updateSendButton();
+      updateProfHint();
+    });
     input.addEventListener('keydown', function (e) {
       if (e.key === 'Escape') closePanel();
     });
 
     form.addEventListener('submit', function (e) {
       e.preventDefault();
-      var text = input.value.trim();
-      if (!text || replyTimer) return;
+      var rawText = input.value.trim();
+      if (!rawText || replyTimer) return;
+      var text = maskProfanity(rawText);
 
       addMessage('user', text);
       input.value = '';
+      if (profHint) profHint.hidden = true;
       updateSendButton();
       showTyping();
 
