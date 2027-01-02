@@ -1196,6 +1196,22 @@
       .cs-send svg { width: 18px; height: 18px; }
     }
 
+  
+    .cs-system { display: flex; justify-content: center; margin: 8px 0; }
+    .cs-system span {
+      max-width: 90%;
+      border: 1px solid #cbd5e1;
+      background: rgba(248,250,252,.94);
+      color: #94a3b8;
+      font-size: 12px;
+      line-height: 1.55;
+      padding: 4px 10px;
+      border-radius: 8px;
+      text-align: center;
+    }
+    .cs-human-wrap { min-width: 0; max-width: 78%; }
+    .cs-human-tag { margin: 0 0 3px 2px; font-size: 10px; line-height: 1; color: #64748b; }
+
   </style>
 </head>
 <body>
@@ -4396,15 +4412,179 @@
       sendBtn.disabled = !input.value.trim() || !!replyTimer;
     }
 
+
+    var SUPPORT_API_BASE = 'https://fkerpglcsaiukcxxmvtu.supabase.co/rest/v1/rpc/';
+    var SUPPORT_ANON_KEY = 'sb_publishable_7lq0AJ448RD1TSE2uWzN5A_7CHbq4Kd';
+    var supportDeviceId = getSupportDeviceId();
+    var supportStorageKey = 'cs_support_session_v1_' + page;
+    var supportState = loadSupportState();
+    var supportPollTimer = null;
+    var supportLastMsgId = 0;
+
+    function getSupportDeviceId() {
+      try {
+        var key = 'cs_support_device_v1';
+        var value = localStorage.getItem(key);
+        if (!value) {
+          value = 'cs_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 12);
+          localStorage.setItem(key, value);
+        }
+        return value;
+      } catch (e) {
+        return 'cs_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 12);
+      }
+    }
+
+    function loadSupportState() {
+      try { return JSON.parse(localStorage.getItem(supportStorageKey) || 'null') || {}; }
+      catch (e) { return {}; }
+    }
+
+    function saveSupportState() {
+      try { localStorage.setItem(supportStorageKey, JSON.stringify(supportState)); } catch (e) {}
+    }
+
+    function clearSupportState() {
+      supportState = {};
+      supportLastMsgId = 0;
+      try { localStorage.removeItem(supportStorageKey); } catch (e) {}
+    }
+
+    function stopSupportPolling() {
+      if (supportPollTimer) { clearInterval(supportPollTimer); supportPollTimer = null; }
+    }
+
+    function resetSupportSession() {
+      stopSupportPolling();
+      clearSupportState();
+    }
+
+    async function supportRpc(name, payload) {
+      var res = await fetch(SUPPORT_API_BASE + name, {
+        method: 'POST',
+        headers: {
+          apikey: SUPPORT_ANON_KEY,
+          Authorization: 'Bearer ' + SUPPORT_ANON_KEY,
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify(payload || {})
+      });
+      var text = await res.text();
+      var data = null;
+      try { data = text ? JSON.parse(text) : null; } catch (e) { data = text; }
+      if (!res.ok) throw new Error((data && (data.message || data.error || data.error_description)) || ('HTTP ' + res.status));
+      return data;
+    }
+
+    function isHumanRequest(text) {
+      return /^5$/.test(String(text || '').trim()) || /人工客服|传呼人工|传唤人工/.test(String(text || ''));
+    }
+
+    function addSystemMessage(text) {
+      var row = document.createElement('div');
+      row.className = 'cs-system';
+      var span = document.createElement('span');
+      span.textContent = text;
+      row.appendChild(span);
+      messages.appendChild(row);
+      scrollToBottom();
+    }
+
+    function addHumanMessage(text) {
+      var row = document.createElement('div');
+      row.className = 'cs-row bot cs-human-row';
+      var avatar = document.createElement('div');
+      avatar.className = 'cs-bot-avatar';
+      var img = document.createElement('img');
+      img.src = 'images/cs-avatar.webp';
+      img.alt = '人工客服头像';
+      avatar.appendChild(img);
+
+      var wrap = document.createElement('div');
+      wrap.className = 'cs-human-wrap';
+      var tag = document.createElement('div');
+      tag.className = 'cs-human-tag';
+      tag.textContent = '人工客服';
+      var bubble = document.createElement('div');
+      bubble.className = 'cs-bubble';
+      bubble.textContent = text;
+      wrap.appendChild(tag);
+      wrap.appendChild(bubble);
+      row.appendChild(avatar);
+      row.appendChild(wrap);
+      messages.appendChild(row);
+      scrollToBottom();
+    }
+
+    function renderSupportMessage(message) {
+      if (!message) return;
+      if (message.sender === 'system') addSystemMessage(message.content);
+      else if (message.sender === 'admin') addHumanMessage(message.content);
+    }
+
+    async function pollSupport() {
+      if (!supportState.sessionId || panel.hidden) return;
+      try {
+        var data = await supportRpc('support_user_poll', {
+          p_session_id: supportState.sessionId,
+          p_device_id: supportDeviceId,
+          p_after_id: supportLastMsgId
+        });
+        var session = data.session || {};
+        var incoming = data.messages || [];
+        if (session.id) {
+          supportState.sessionId = session.id;
+          supportState.status = session.status;
+          saveSupportState();
+        }
+        incoming.forEach(function (message) {
+          if (Number(message.id) > supportLastMsgId) supportLastMsgId = Number(message.id);
+          if (message.sender === 'user') return;
+          renderSupportMessage(message);
+        });
+        if (session.status === 'ended') resetSupportSession();
+      } catch (e) {
+        if (/会话不存在|已失效|已结束/.test(String(e.message || ''))) resetSupportSession();
+      }
+    }
+
+    function startSupportPolling() {
+      stopSupportPolling();
+      pollSupport();
+      supportPollTimer = setInterval(pollSupport, 2000);
+    }
+
+    async function startHumanSupport() {
+      var sessionId = await supportRpc('support_user_start', {
+        p_platform: page,
+        p_device_id: supportDeviceId
+      });
+      supportState = { sessionId: sessionId, status: 'pending', mode: 'pending' };
+      supportLastMsgId = 0;
+      saveSupportState();
+      startSupportPolling();
+      return sessionId;
+    }
+
+
     function resetChat() {
       if (replyTimer) {
         clearTimeout(replyTimer);
         replyTimer = null;
       }
+      stopSupportPolling();
       removeTyping();
       messages.innerHTML = '';
       input.value = '';
       if (profHint) profHint.hidden = true;
+      updateSendButton();
+
+      if (supportState.sessionId) {
+        supportLastMsgId = 0;
+        startSupportPolling();
+        return;
+      }
+
       showTyping();
       replyTimer = setTimeout(function () {
         removeTyping();
@@ -4463,6 +4643,7 @@
         clearTimeout(replyTimer);
         replyTimer = null;
       }
+      stopSupportPolling();
       removeTyping();
       try { input.blur(); } catch (e) {}
     }
@@ -4529,11 +4710,54 @@
       if (e.key === 'Escape') closePanel();
     });
 
-    form.addEventListener('submit', function (e) {
+        form.addEventListener('submit', async function (e) {
       e.preventDefault();
       var rawText = input.value.trim();
       if (!rawText || replyTimer) return;
       var text = maskProfanity(rawText);
+      var hasSupportSession = supportState.sessionId &&
+        (supportState.status === 'pending' || supportState.status === 'active');
+
+      if (hasSupportSession) {
+        addMessage('user', text);
+        input.value = '';
+        if (profHint) profHint.hidden = true;
+        updateSendButton();
+        try {
+          await supportRpc('support_user_send', {
+            p_session_id: supportState.sessionId,
+            p_device_id: supportDeviceId,
+            p_content: text
+          });
+          pollSupport();
+        } catch (err) {
+          if (/已结束|不存在|失效/.test(String(err.message || ''))) {
+            resetSupportSession();
+            addMessage('bot', '人工聊天已结束，智能客服已恢复。你可以继续发送问题。');
+          } else {
+            addMessage('bot', '消息发送失败，请稍后再试。');
+          }
+        }
+        return;
+      }
+
+      if (isHumanRequest(text)) {
+        addMessage('user', text);
+        input.value = '';
+        if (profHint) profHint.hidden = true;
+        updateSendButton();
+        showTyping();
+        try {
+          await startHumanSupport();
+          removeTyping();
+          addMessage('bot', '正在呼叫人工客服，请稍等');
+        } catch (err) {
+          removeTyping();
+          addMessage('bot', '人工客服连接暂时失败，请稍后再试。');
+        }
+        updateSendButton();
+        return;
+      }
 
       addMessage('user', text);
       input.value = '';

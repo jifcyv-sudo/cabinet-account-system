@@ -926,6 +926,44 @@ tbody tr:hover td{background:#f8fbff!important;}
   .side-item.active{box-shadow:inset 0 -2px 0 #2f6fed!important;}
   .side-sub{color:#64748b!important;}
 }
+
+  .support-toolbar { display:flex; align-items:center; gap:10px; flex-wrap:wrap; margin-bottom:12px; }
+  .support-status { font-size:12px; color:#64748b; }
+  .support-call-list, .support-log-list { display:grid; gap:10px; }
+  .support-call-card { display:flex; justify-content:space-between; gap:12px; flex-wrap:wrap; border:1px solid #e2e8f0; background:#f8fafc; border-radius:12px; padding:12px; }
+  .support-call-main { min-width:230px; flex:1; }
+  .support-call-title { display:flex; align-items:center; gap:8px; flex-wrap:wrap; font-weight:800; color:#0f172a; margin-bottom:5px; }
+  .support-call-meta { font-size:12px; line-height:1.7; color:#64748b; word-break:break-word; }
+  .support-call-last { margin-top:6px; padding:7px 9px; border-radius:8px; background:#fff; border:1px solid #e2e8f0; color:#334155; font-size:12.5px; line-height:1.55; }
+  .support-call-actions { display:flex; align-items:center; gap:8px; flex:none; }
+  .support-badge { display:inline-flex; align-items:center; padding:3px 9px; border-radius:999px; font-size:12px; font-weight:700; white-space:nowrap; }
+  .support-badge.pending { background:#fffbeb; color:#b45309; border:1px solid #fde68a; }
+  .support-badge.active { background:#ecfdf5; color:#047857; border:1px solid #a7f3d0; }
+  .support-badge.ended { background:#f1f5f9; color:#64748b; border:1px solid #e2e8f0; }
+  .support-workspace, .support-log-detail { margin-top:14px; border:1px solid #cbd5e1; border-radius:14px; overflow:hidden; background:#fff; }
+  .support-chat-head { display:flex; justify-content:space-between; align-items:center; gap:10px; padding:11px 13px; border-bottom:1px solid #e2e8f0; background:#f8fafc; }
+  .support-chat-head strong { display:block; color:#0f172a; font-size:14px; margin-bottom:3px; }
+  .support-chat-head span { display:block; color:#64748b; font-size:12px; line-height:1.5; }
+  .support-messages { height:430px; overflow-y:auto; padding:13px; display:flex; flex-direction:column; gap:8px; background:#f6f8f7; }
+  .support-msg { max-width:78%; padding:8px 11px; border-radius:12px; font-size:13px; line-height:1.6; white-space:pre-wrap; word-break:break-word; }
+  .support-msg.user { align-self:flex-end; background:#0e9f6e; color:#fff; border-bottom-right-radius:4px; }
+  .support-msg.admin { align-self:flex-start; background:#fff; border:1px solid #e2e8f0; color:#1f2937; border-bottom-left-radius:4px; }
+  .support-msg.system { align-self:center; max-width:92%; background:#f8fafc; border:1px solid #cbd5e1; color:#94a3b8; font-size:12px; text-align:center; border-radius:8px; padding:4px 10px; }
+  .support-input-bar { display:flex; gap:8px; padding:10px; border-top:1px solid #e2e8f0; background:#fff; }
+  .support-input-bar input { flex:1; min-width:0; height:40px; border:1px solid #cbd5e1; border-radius:999px; padding:0 14px; font-size:13px; outline:none; }
+  .support-input-bar input:focus { border-color:#2f6fed; box-shadow:0 0 0 3px rgba(47,111,237,.12); }
+  .support-log-item { width:100%; text-align:left; border:1px solid #e2e8f0; background:#f8fafc; border-radius:12px; padding:11px 12px; cursor:pointer; }
+  .support-log-item:hover { border-color:#93c5fd; background:#f8fbff; }
+  .support-log-title { display:flex; justify-content:space-between; gap:8px; align-items:center; font-weight:800; color:#0f172a; margin-bottom:5px; }
+  .support-log-meta { font-size:12px; color:#64748b; line-height:1.7; }
+  .support-log-detail-head { display:flex; justify-content:space-between; align-items:center; gap:10px; padding:11px 13px; border-bottom:1px solid #e2e8f0; background:#f8fafc; }
+  @media (max-width: 640px) {
+    .support-messages { height:360px; }
+    .support-call-actions { width:100%; }
+    .support-call-actions .btn { flex:1; }
+    .support-chat-head { align-items:flex-start; }
+  }
+
 </style>
 </head>
 <body>
@@ -1015,6 +1053,14 @@ tbody tr:hover td{background:#f8fbff!important;}
       <button class="side-item" type="button" data-view="appeals">
         <span class="side-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2.2"/><path d="m4.2 7.4 7.8 5.8 7.8-5.8"/><path d="m15.2 15.4 1.7 1.7 2.9-3.1"/></svg></span>
         <span class="side-label">申诉审核</span>
+      </button>
+      <button class="side-item" type="button" data-view="supportCalls">
+        <span class="side-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 13v-1a8 8 0 0 1 16 0v1"/><rect x="3" y="13" width="4" height="6" rx="2"/><rect x="17" y="13" width="4" height="6" rx="2"/><path d="M20 19v1a3 3 0 0 1-3 3h-3"/></svg></span>
+        <span class="side-label">用户呼叫</span>
+      </button>
+      <button class="side-item" type="button" data-view="supportLogs">
+        <span class="side-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M7 4h10a2 2 0 0 1 2 2v14l-3-2-2 2-2-2-2 2-3-2V6a2 2 0 0 1 2-2Z"/><path d="M9 9h6M9 13h6M9 17h3.5"/></svg></span>
+        <span class="side-label">聊天日志</span>
       </button>
       <button class="side-item" type="button" data-view="submissions">
         <span class="side-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 13.2 7 6.2h10l2.5 7"/><path d="M4.5 13.2V18a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2v-4.8"/><path d="M4.5 13.2h4.7l1.4 2h2.8l1.4-2h4.7"/><path d="M12 3.8v5.2m0 0-2.2-2.2M12 9l2.2-2.2"/></svg></span>
@@ -1164,6 +1210,56 @@ tbody tr:hover td{background:#f8fbff!important;}
       </div>
       <div class="ap-tip">网页机器人每 10 秒扫描一次新申诉，只有「通过 / 驳回」两种结果：含辱骂、无理取闹、威胁，或理由不足以确认误封的自动驳回；说明误封或诚恳道歉、且没有脏话的自动通过。要关闭管理端后仍自动运行，需要执行 Supabase 定时机器人 SQL。网络慢时会保留上次列表并自动重试。</div>
       <div class="ap-list" id="apList"><div class="empty">暂无申诉。</div></div>
+    </section>
+
+    <section class="panel support-panel" id="supportCallsPanel">
+      <div class="panel-title">
+        <h3>用户呼叫</h3>
+        <span class="hint">用户在客服窗口输入 5 后进入这里</span>
+      </div>
+      <div class="support-toolbar">
+        <button class="btn btn-blue" id="supportCallRefresh" type="button">刷新呼叫</button>
+        <span class="support-status" id="supportCallStatus">尚未读取</span>
+      </div>
+      <div class="support-call-list" id="supportCallList">
+        <div class="empty">正在读取呼叫列表…</div>
+      </div>
+
+      <div class="support-workspace" id="supportWorkspace" hidden>
+        <div class="support-chat-head">
+          <div>
+            <strong id="supportChatTitle">人工聊天</strong>
+            <span id="supportChatMeta"></span>
+          </div>
+          <button class="btn btn-red" id="supportEndBtn" type="button">结束聊天</button>
+        </div>
+        <div class="support-messages" id="supportMessages"></div>
+        <form class="support-input-bar" id="supportForm">
+          <input id="supportInput" type="text" autocomplete="off" maxlength="1000" placeholder="输入人工回复，回车或点击发送">
+          <button class="btn btn-blue" type="submit">发送</button>
+        </form>
+      </div>
+    </section>
+
+    <section class="panel support-panel" id="supportLogsPanel">
+      <div class="panel-title">
+        <h3>聊天日志</h3>
+        <span class="hint">查看用户与人工客服的完整聊天记录</span>
+      </div>
+      <div class="support-toolbar">
+        <button class="btn btn-blue" id="supportLogRefresh" type="button">刷新日志</button>
+        <span class="support-status" id="supportLogStatus">尚未读取</span>
+      </div>
+      <div class="support-log-list" id="supportLogList">
+        <div class="empty">正在读取聊天日志…</div>
+      </div>
+      <div class="support-log-detail" id="supportLogDetail" hidden>
+        <div class="support-log-detail-head">
+          <strong id="supportLogDetailTitle">聊天记录</strong>
+          <button class="btn btn-light" id="supportLogClose" type="button">关闭</button>
+        </div>
+        <div class="support-messages" id="supportLogMessages"></div>
+      </div>
     </section>
 
     <section class="panel">
@@ -2808,6 +2904,8 @@ function setAddFieldError(id,message){var input=$(id),field=input&&input.closest
     accounts: [sectionOf('genBtn'), sectionOf('addForm')],
     bans: [document.getElementById('banPanel')],
     appeals: [document.getElementById('appealPanel')],
+    supportCalls: [document.getElementById('supportCallsPanel')],
+    supportLogs: [document.getElementById('supportLogsPanel')],
     submissions: [sectionOf('receivedList')],
     orders: [document.getElementById('orderPanel')],
     logs: [sectionOf('logsBody')]
@@ -2819,6 +2917,8 @@ function setAddFieldError(id,message){var input=$(id),field=input&&input.closest
     accounts: ['生产账号', '批量生成卡密并新增账号；柜子列表和封禁处理请在账号列表查看'],
     bans: ['封禁管理', '按设备代码搜索、查看和解封封禁记录'],
     appeals: ['申诉审核', '处理用户申诉，或由机器人自动通过 / 驳回'],
+    supportCalls: ['用户呼叫', '介入用户的人工客服请求并实时聊天'],
+    supportLogs: ['聊天日志', '查看用户与人工客服的完整聊天记录'],
     submissions: ['提交信息', '查看用户在提交端填写的账号信息'],
     orders: ['订单工具', '本地生成订单话术，不会写入数据库或推送到查询端'],
     logs: ['查询日志', '查看用户查询记录、设备信息和查询结果']
@@ -3324,5 +3424,282 @@ function setAddFieldError(id,message){var input=$(id),field=input&&input.closest
   render();
 })();
 </script>
+
+<script>
+(function () {
+  'use strict';
+  var callsPanel = document.getElementById('supportCallsPanel');
+  var logsPanel = document.getElementById('supportLogsPanel');
+  if (!callsPanel || !logsPanel || !window.CONFIG) return;
+
+  var API_BASE = window.CONFIG.SUPABASE_URL + '/rest/v1/rpc/';
+  var API_KEY = window.CONFIG.API_KEY;
+  var SESSION_KEY = window.CONFIG.SESSION_KEY;
+  var state = { calls: [], logs: [], selectedId: null, msgTimer: null };
+
+  function $(id) { return document.getElementById(id); }
+  function esc(value) { return window.escapeHtml(value == null ? '' : String(value)); }
+  function fmt(value) { return window.formatTime(value); }
+  function token() {
+    try {
+      var session = JSON.parse(localStorage.getItem(SESSION_KEY) || 'null');
+      return session && session.access_token ? session.access_token : '';
+    } catch (e) { return ''; }
+  }
+  function adminEmail() {
+    try {
+      var session = JSON.parse(localStorage.getItem(SESSION_KEY) || 'null');
+      return session && session.user && session.user.email ? session.user.email : '';
+    } catch (e) { return ''; }
+  }
+  function isView(panel) { return panel && panel.classList.contains('view-active'); }
+  function platformName(value) {
+    if (value === 'query') return '查询端';
+    if (value === 'submit') return '提交端';
+    return value || '未知平台';
+  }
+  function shortDevice(value) {
+    value = String(value || '未知设备');
+    return value.length > 14 ? value.slice(0, 14) + '…' : value;
+  }
+  function statusInfo(status) {
+    if (status === 'active') return '<span class="support-badge active">人工聊天中</span>';
+    if (status === 'ended') return '<span class="support-badge ended">已结束</span>';
+    return '<span class="support-badge pending">等待介入</span>';
+  }
+  function setCallStatus(text) { var el = $('supportCallStatus'); if (el) el.textContent = text; }
+  function setLogStatus(text) { var el = $('supportLogStatus'); if (el) el.textContent = text; }
+
+  async function rpc(name, payload) {
+    var accessToken = token();
+    if (!accessToken) throw new Error('请先登录管理端');
+    var res = await fetch(API_BASE + name, {
+      method: 'POST',
+      headers: {
+        apikey: API_KEY,
+        Authorization: 'Bearer ' + accessToken,
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify(payload || {})
+    });
+    var text = await res.text();
+    var data = null;
+    try { data = text ? JSON.parse(text) : null; } catch (e) { data = text; }
+    if (!res.ok) {
+      throw new Error((data && (data.message || data.error || data.error_description)) || ('HTTP ' + res.status));
+    }
+    return data;
+  }
+
+  function renderCalls() {
+    var box = $('supportCallList');
+    if (!box) return;
+    if (!state.calls.length) {
+      box.innerHTML = '<div class="empty">暂无用户呼叫。</div>';
+      return;
+    }
+    box.innerHTML = state.calls.map(function (item) {
+      var action = item.status === 'active' ? '继续聊天' : '介入';
+      return '<div class="support-call-card" data-id="' + esc(item.id) + '">' +
+        '<div class="support-call-main">' +
+          '<div class="support-call-title">' + esc(platformName(item.platform)) + statusInfo(item.status) + '</div>' +
+          '<div class="support-call-meta">设备：' + esc(shortDevice(item.device_id)) +
+            '　IP：' + esc(item.ip || '未获取') + '<br>' +
+            '呼叫时间：' + esc(fmt(item.created_at)) +
+            (item.joined_at ? '　介入时间：' + esc(fmt(item.joined_at)) : '') +
+            (item.admin_email ? '<br>客服：' + esc(item.admin_email) : '') +
+          '</div>' +
+          (item.last_content ? '<div class="support-call-last">最后消息：' + esc(item.last_content) + '</div>' : '') +
+        '</div>' +
+        '<div class="support-call-actions">' +
+          '<button class="btn btn-blue" type="button" data-support-action="join" data-id="' + esc(item.id) + '">' + action + '</button>' +
+          '<button class="btn btn-light" type="button" data-support-action="log" data-id="' + esc(item.id) + '">查看日志</button>' +
+        '</div>' +
+      '</div>';
+    }).join('');
+  }
+
+  async function loadCalls(silent) {
+    if (!token()) {
+      setCallStatus('请先登录管理端');
+      if (!silent && window.toast) window.toast('请先登录管理端');
+      return;
+    }
+    try {
+      state.calls = await rpc('support_admin_list', { p_status: 'open' }) || [];
+      renderCalls();
+      setCallStatus('已更新 ' + new Date().toLocaleTimeString());
+    } catch (err) {
+      setCallStatus('读取失败：' + err.message);
+      if (!silent && window.toast) window.toast(err.message);
+    }
+  }
+
+  function renderMessages(box, rows) {
+    if (!box) return;
+    if (!rows || !rows.length) {
+      box.innerHTML = '<div class="empty">暂无聊天内容。</div>';
+      return;
+    }
+    box.innerHTML = rows.map(function (message) {
+      var sender = message.sender === 'user' ? 'user' : (message.sender === 'admin' ? 'admin' : 'system');
+      return '<div class="support-msg ' + sender + '">' + esc(message.content) + '</div>';
+    }).join('');
+    box.scrollTop = box.scrollHeight;
+  }
+
+  async function loadWorkspaceMessages(id) {
+    var rows = await rpc('support_admin_messages', { p_session_id: id });
+    renderMessages($('supportMessages'), rows || []);
+  }
+
+  function stopMessagePolling() {
+    if (state.msgTimer) { clearInterval(state.msgTimer); state.msgTimer = null; }
+  }
+
+  function startMessagePolling() {
+    stopMessagePolling();
+    state.msgTimer = setInterval(function () {
+      if (!state.selectedId || !isView(callsPanel) || document.hidden) return;
+      loadWorkspaceMessages(state.selectedId).catch(function () {});
+    }, 1500);
+  }
+
+  async function joinSession(id) {
+    try {
+      var session = await rpc('support_admin_join', {
+        p_session_id: id,
+        p_admin_email: adminEmail()
+      });
+      state.selectedId = id;
+      $('supportWorkspace').hidden = false;
+      $('supportChatTitle').textContent = platformName(session.platform) + ' · 人工聊天';
+      $('supportChatMeta').textContent = '设备：' + shortDevice(session.device_id) + '　IP：' + (session.ip || '未获取');
+      await loadWorkspaceMessages(id);
+      startMessagePolling();
+      $('supportWorkspace').scrollIntoView({ behavior: 'smooth', block: 'start' });
+      loadCalls(true);
+    } catch (err) {
+      if (window.toast) window.toast(err.message);
+    }
+  }
+
+  async function endSession() {
+    if (!state.selectedId) return;
+    if (!window.confirm('确认结束这次人工聊天吗？结束后用户端会显示“人工客服已退出”。')) return;
+    try {
+      await rpc('support_admin_end', { p_session_id: state.selectedId });
+      stopMessagePolling();
+      $('supportWorkspace').hidden = true;
+      state.selectedId = null;
+      if (window.toast) window.toast('聊天已结束');
+      loadCalls(true);
+    } catch (err) {
+      if (window.toast) window.toast(err.message);
+    }
+  }
+
+  function renderLogs() {
+    var box = $('supportLogList');
+    if (!box) return;
+    if (!state.logs.length) {
+      box.innerHTML = '<div class="empty">暂无聊天日志。</div>';
+      return;
+    }
+    box.innerHTML = state.logs.map(function (item) {
+      return '<button class="support-log-item" type="button" data-log-id="' + esc(item.id) + '">' +
+        '<div class="support-log-title"><span>' + esc(platformName(item.platform)) + '</span>' + statusInfo(item.status) + '</div>' +
+        '<div class="support-log-meta">设备：' + esc(shortDevice(item.device_id)) + '　IP：' + esc(item.ip || '未获取') + '<br>' +
+        '开始：' + esc(fmt(item.created_at)) + '　消息数：' + esc(item.message_count || 0) + '<br>' +
+        (item.admin_email ? '客服：' + esc(item.admin_email) + '<br>' : '') +
+        (item.last_content ? '最后消息：' + esc(item.last_content) : '') +
+        '</div>' +
+      '</button>';
+    }).join('');
+  }
+
+  async function loadLogs(silent) {
+    if (!token()) {
+      setLogStatus('请先登录管理端');
+      return;
+    }
+    try {
+      state.logs = await rpc('support_admin_list', { p_status: 'all' }) || [];
+      renderLogs();
+      setLogStatus('已更新 ' + new Date().toLocaleTimeString());
+    } catch (err) {
+      setLogStatus('读取失败：' + err.message);
+      if (!silent && window.toast) window.toast(err.message);
+    }
+  }
+
+  async function openLog(id) {
+    try {
+      var rows = await rpc('support_admin_messages', { p_session_id: id });
+      $('supportLogDetail').hidden = false;
+      $('supportLogDetailTitle').textContent = '聊天记录';
+      renderMessages($('supportLogMessages'), rows || []);
+      $('supportLogDetail').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    } catch (err) {
+      if (window.toast) window.toast(err.message);
+    }
+  }
+
+  $('supportCallRefresh').addEventListener('click', function () { loadCalls(false); });
+  $('supportLogRefresh').addEventListener('click', function () { loadLogs(false); });
+  $('supportEndBtn').addEventListener('click', endSession);
+  $('supportLogClose').addEventListener('click', function () { $('supportLogDetail').hidden = true; });
+
+  $('supportCallList').addEventListener('click', function (event) {
+    var btn = event.target.closest ? event.target.closest('[data-support-action]') : null;
+    if (!btn) return;
+    var id = btn.getAttribute('data-id');
+    if (btn.getAttribute('data-support-action') === 'join') joinSession(id);
+    if (btn.getAttribute('data-support-action') === 'log') openLog(id);
+  });
+
+  $('supportLogList').addEventListener('click', function (event) {
+    var item = event.target.closest ? event.target.closest('[data-log-id]') : null;
+    if (item) openLog(item.getAttribute('data-log-id'));
+  });
+
+  $('supportForm').addEventListener('submit', async function (event) {
+    event.preventDefault();
+    var input = $('supportInput');
+    var content = input.value.trim();
+    if (!content || !state.selectedId) return;
+    input.value = '';
+    try {
+      await rpc('support_admin_send', { p_session_id: state.selectedId, p_content: content });
+      await loadWorkspaceMessages(state.selectedId);
+    } catch (err) {
+      input.value = content;
+      if (window.toast) window.toast(err.message);
+    }
+  });
+
+  var nav = $('sideNav');
+  if (nav) {
+    nav.addEventListener('click', function (event) {
+      var btn = event.target.closest ? event.target.closest('[data-view]') : null;
+      if (!btn) return;
+      var view = btn.getAttribute('data-view');
+      if (view === 'supportCalls') loadCalls(true);
+      if (view === 'supportLogs') loadLogs(true);
+    });
+  }
+
+  setInterval(function () {
+    if (isView(callsPanel) && !document.hidden) loadCalls(true);
+  }, 3000);
+  setInterval(function () {
+    if (isView(logsPanel) && !document.hidden) loadLogs(true);
+  }, 5000);
+
+  if (isView(callsPanel)) loadCalls(true);
+  if (isView(logsPanel)) loadLogs(true);
+})();
+</script>
+
 </body>
 </html>
