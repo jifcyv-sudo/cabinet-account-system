@@ -1065,6 +1065,9 @@
       min-height: 0;
       overflow-y: auto;
       overflow-anchor: none;
+      overscroll-behavior: contain;
+      -webkit-overflow-scrolling: touch;
+      touch-action: pan-y;
       display: flex;
       flex-direction: column;
       gap: 12px;
@@ -4412,9 +4415,39 @@
       updateSendButton();
     }
 
+    var csBodyLocked = false;
+    var csScrollY = 0;
+
+    function isMobileCs() {
+      return window.matchMedia('(max-width: 480px)').matches;
+    }
+
+    function lockBackgroundScroll() {
+      if (csBodyLocked || !isMobileCs()) return;
+      csScrollY = window.scrollY || window.pageYOffset || 0;
+      document.body.style.position = 'fixed';
+      document.body.style.top = '-' + csScrollY + 'px';
+      document.body.style.left = '0';
+      document.body.style.right = '0';
+      document.body.style.width = '100%';
+      csBodyLocked = true;
+    }
+
+    function unlockBackgroundScroll() {
+      if (!csBodyLocked) return;
+      document.body.style.position = '';
+      document.body.style.top = '';
+      document.body.style.left = '';
+      document.body.style.right = '';
+      document.body.style.width = '';
+      csBodyLocked = false;
+      window.scrollTo(0, csScrollY);
+    }
+
     function openPanel() {
       panel.hidden = false;
       widget.hidden = true;
+      lockBackgroundScroll();
       resetChat();
       setTimeout(syncCsViewport, 60);
       setTimeout(syncCsViewport, 320);
@@ -4424,8 +4457,8 @@
     function closePanel() {
       panel.hidden = true;
       widget.hidden = false;
-      panel.style.bottom = '';
-      panel.style.height = '';
+      resetCsViewport();
+      unlockBackgroundScroll();
       if (replyTimer) {
         clearTimeout(replyTimer);
         replyTimer = null;
@@ -4434,16 +4467,27 @@
       try { input.blur(); } catch (e) {}
     }
 
+    function resetCsViewport() {
+      panel.style.top = '';
+      panel.style.bottom = '';
+      panel.style.height = '';
+    }
+
     function syncCsViewport() {
-      if (panel.hidden || !window.visualViewport || !window.matchMedia('(max-width: 480px)').matches) {
-        panel.style.bottom = '';
-        panel.style.height = '';
+      if (panel.hidden || !isMobileCs() || !window.visualViewport) {
+        resetCsViewport();
         return;
       }
       var vv = window.visualViewport;
-      var gap = Math.max(0, window.innerHeight - vv.height - (vv.offsetTop || 0));
-      panel.style.bottom = gap + 'px';
-      panel.style.height = vv.height + 'px';
+      var keyboardGap = Math.max(0, window.innerHeight - vv.height - (vv.offsetTop || 0));
+      var keyboardLikelyOpen = keyboardGap > 80 || document.activeElement === input;
+      if (keyboardLikelyOpen) {
+        panel.style.top = (vv.offsetTop || 0) + 'px';
+        panel.style.bottom = 'auto';
+        panel.style.height = vv.height + 'px';
+      } else {
+        resetCsViewport();
+      }
       requestAnimationFrame(scrollToBottom);
       setTimeout(scrollToBottom, 120);
     }
@@ -4453,17 +4497,30 @@
         syncCsViewport();
         pinChatToBottomSoon();
       });
-      window.visualViewport.addEventListener('scroll', syncCsViewport);
     }
     window.addEventListener('resize', function () {
       syncCsViewport();
       pinChatToBottomSoon();
     });
+    new MutationObserver(function () {
+      if (panel.hidden) unlockBackgroundScroll();
+    }).observe(panel, { attributes: true, attributeFilter: ['hidden'] });
+    panel.addEventListener('touchmove', function (e) {
+      if (!messages.contains(e.target)) e.preventDefault();
+    }, { passive: false });
 
     widget.addEventListener('click', openPanel);
     closeBtn.addEventListener('click', closePanel);
 
-    input.addEventListener('focus', pinChatToBottomSoon);
+    input.addEventListener('focus', function () {
+      syncCsViewport();
+      pinChatToBottomSoon();
+    });
+    input.addEventListener('blur', function () {
+      setTimeout(function () {
+        if (document.activeElement !== input) syncCsViewport();
+      }, 80);
+    });
     input.addEventListener('input', function () {
       updateSendButton();
       updateProfHint();
