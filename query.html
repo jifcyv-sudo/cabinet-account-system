@@ -3531,7 +3531,10 @@
         if (approved) approved.hidden = true;
         if (fail) fail.hidden = false;
         if (reasonBox) {
-          var reasonText = String(reason || '').trim();
+          var reasonText = String(reason || '').trim()
+            .replace(/^\s*机器人驳回\s*[:：]\s*/, '')
+            .replace(/^\s*系统\s*[:：]\s*/, '')
+            .trim();
           reasonBox.textContent = reasonText || '系统未返回具体原因，请联系管理员核实。';
         }
         if (sheet) sheet.classList.add('is-fullscreen');
