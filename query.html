@@ -4456,6 +4456,105 @@
       }
     }
 
+    function parseSupportDeviceInfo() {
+      var ua = navigator.userAgent || '';
+      var brand = '';
+      var model = '';
+      var os = '';
+      var androidMatch = ua.match(/Android[^;]*;\s*([^;)]+?)\s+Build\//i);
+      if (androidMatch) model = androidMatch[1].trim();
+
+      if (/iPhone|iPad|iPod/i.test(ua)) {
+        os = 'iOS';
+        brand = '苹果';
+        model = /iPad/i.test(ua) ? 'iPad' : 'iPhone';
+      } else if (/Android/i.test(ua)) {
+        os = 'Android';
+        if (/xiaomi|redmi|poco/i.test(ua)) brand = '小米';
+        else if (/huawei|harmonyos/i.test(ua)) brand = '华为';
+        else if (/honor/i.test(ua)) brand = '荣耀';
+        else if (/oneplus/i.test(ua)) brand = '一加';
+        else if (/realme/i.test(ua)) brand = 'realme';
+        else if (/oppo/i.test(ua)) brand = 'OPPO';
+        else if (/iqoo/i.test(ua)) brand = 'iQOO';
+        else if (/vivo/i.test(ua)) brand = 'vivo';
+        else if (/samsung|sm-/i.test(ua)) brand = '三星';
+        else if (/pixel/i.test(ua)) brand = '谷歌';
+        else if (/sony|xperia/i.test(ua)) brand = '索尼';
+        else if (/meizu/i.test(ua)) brand = '魅族';
+        else if (/nokia/i.test(ua)) brand = '诺基亚';
+        else if (model) {
+          if (/^(M\d{4}|2[0-3]\d{5}[A-Z]?)/i.test(model)) brand = '小米';
+          else if (/^[A-Z]{2,4}-[A-Z]{2}\d{2}/.test(model)) brand = '华为/荣耀';
+        }
+        if (!brand) brand = '安卓设备';
+      } else if (/Windows NT/i.test(ua)) {
+        os = 'Windows'; brand = '电脑'; model = 'Windows';
+      } else if (/Mac OS X/i.test(ua)) {
+        os = 'macOS'; brand = '苹果电脑'; model = 'Mac';
+      } else if (/Linux/i.test(ua)) {
+        os = 'Linux'; brand = '电脑';
+      } else {
+        brand = '未知设备';
+      }
+
+      var label;
+      if (os === 'iOS') label = '苹果手机';
+      else if (os === 'Android') label = brand === '安卓设备' ? '安卓手机' : (brand + '手机');
+      else if (os === 'Windows' || os === 'macOS' || os === 'Linux') label = brand;
+      else label = '未知设备';
+
+      return {
+        label: label,
+        brand: brand,
+        model: model,
+        os: os,
+        ua: ua,
+        language: navigator.language || '',
+        screen: (screen.width || 0) + 'x' + (screen.height || 0)
+      };
+    }
+
+    async function fetchSupportIpProfile() {
+      var controller = new AbortController();
+      var timer = setTimeout(function () { controller.abort(); }, 2500);
+      try {
+        var res = await fetch('https://ipwho.is/?lang=zh-CN', {
+          signal: controller.signal,
+          cache: 'no-store'
+        });
+        var data = await res.json();
+        if (!data || data.success === false) return null;
+        var location = '';
+        if (data.country_code === 'CN' || data.country === '中国') {
+          location = data.region ? ('中国 · ' + data.region) : '中国';
+        } else {
+          location = data.country || '未知地区';
+        }
+        return {
+          publicIp: data.ip || '',
+          location: location,
+          country: data.country || '',
+          region: data.region || '',
+          city: data.city || ''
+        };
+      } catch (e) {
+        return null;
+      } finally {
+        clearTimeout(timer);
+      }
+    }
+
+    async function collectSupportProfile() {
+      var device = parseSupportDeviceInfo();
+      var geo = await fetchSupportIpProfile();
+      return {
+        device: device,
+        location: geo ? geo.location : '',
+        publicIp: geo ? geo.publicIp : ''
+      };
+    }
+
     function loadSupportState() {
       try { return JSON.parse(localStorage.getItem(supportStorageKey) || 'null') || {}; }
       catch (e) { return {}; }
@@ -4661,10 +4760,27 @@
     }
 
     async function startHumanSupport() {
-      var sessionId = await supportRpc('support_user_start', {
+      var profile = await collectSupportProfile();
+      var payload = {
         p_platform: page,
-        p_device_id: supportDeviceId
-      });
+        p_device_id: supportDeviceId,
+        p_device_info: profile.device,
+        p_ip_location: profile.location,
+        p_public_ip: profile.publicIp
+      };
+      var sessionId;
+      try {
+        sessionId = await supportRpc('support_user_start', payload);
+      } catch (e) {
+        if (/support_user_start|function|parameter|does not exist|Could not find|schema cache/i.test(String(e.message || ''))) {
+          sessionId = await supportRpc('support_user_start', {
+            p_platform: page,
+            p_device_id: supportDeviceId
+          });
+        } else {
+          throw e;
+        }
+      }
       supportState = { sessionId: sessionId, status: 'pending', mode: 'pending' };
       supportLastMsgId = 0;
       saveSupportState();
