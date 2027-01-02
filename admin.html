@@ -963,11 +963,38 @@ tbody tr:hover td{background:#f8fbff!important;}
   .support-log-title { display:flex; justify-content:space-between; gap:8px; align-items:center; font-weight:800; color:#0f172a; margin-bottom:5px; }
   .support-log-meta { font-size:12px; color:#64748b; line-height:1.7; }
   .support-log-detail-head { display:flex; justify-content:space-between; align-items:center; gap:10px; padding:11px 13px; border-bottom:1px solid #e2e8f0; background:#f8fafc; }
+  .support-chat-actions { display:flex; align-items:center; gap:8px; flex:none; }
+  .support-workspace.fullscreen {
+    position:fixed; inset:0; z-index:10000;
+    margin:0; border:0; border-radius:0;
+    height:100dvh; max-height:100dvh;
+    display:flex; flex-direction:column;
+    background:#f6f8f7;
+  }
+  .support-workspace.fullscreen .support-chat-head {
+    flex:none; padding-top:max(12px, env(safe-area-inset-top));
+    padding-bottom:12px;
+  }
+  .support-workspace.fullscreen .support-messages {
+    flex:1 1 auto; height:auto; min-height:0;
+  }
+  .support-workspace.fullscreen .support-input-bar {
+    flex:none; padding-bottom:max(10px, env(safe-area-inset-bottom));
+  }
+  .support-join-loading { z-index:10001; }
+  .support-join-loading .admin-load-step.done .dot { font-size:0; }
+  .support-join-loading .admin-load-step.done .dot::before { content:'✓'; font-size:11px; }
+  .support-join-loading .admin-load-step.error .dot { font-size:0; }
+  .support-join-loading .admin-load-step.error .dot::before { content:'!'; font-size:11px; }
+
   @media (max-width: 640px) {
     .support-messages { height:360px; }
     .support-call-actions { width:100%; }
     .support-call-actions .btn { flex:1; }
     .support-chat-head { align-items:flex-start; }
+    .support-chat-actions { width:100%; justify-content:flex-end; }
+    .support-chat-actions .btn { padding:8px 11px; font-size:12px; }
+    .support-workspace.fullscreen .support-chat-head { flex-wrap:wrap; }
   }
 
 </style>
@@ -999,6 +1026,19 @@ tbody tr:hover td{background:#f8fbff!important;}
       <div class="admin-load-step" data-step="settings"><span class="dot">6</span><span>加载站点维护和备注配置</span></div>
     </div>
     <button class="btn btn-blue admin-loading-retry" id="adminLoadingRetry" type="button" hidden>重新加载</button>
+  </div>
+</div>
+
+<div class="admin-loading support-join-loading" id="supportJoinLoading" hidden role="status" aria-live="polite">
+  <div class="admin-loading-card">
+    <div class="admin-spinner"></div>
+    <h2>正在进入人工聊天</h2>
+    <p id="supportJoinLoadingText">正在接入用户呼叫，请稍候…</p>
+    <div class="admin-loading-steps">
+      <div class="admin-load-step" data-join-step="join"><span class="dot">1</span><span>接入用户呼叫</span></div>
+      <div class="admin-load-step" data-join-step="profile"><span class="dot">2</span><span>读取会话资料和设备信息</span></div>
+      <div class="admin-load-step" data-join-step="messages"><span class="dot">3</span><span>加载系统提示和聊天记录</span></div>
+    </div>
   </div>
 </div>
 
@@ -1237,7 +1277,10 @@ tbody tr:hover td{background:#f8fbff!important;}
             <strong id="supportChatTitle">人工聊天</strong>
             <span id="supportChatMeta"></span>
           </div>
-          <button class="btn btn-red" id="supportEndBtn" type="button">结束聊天</button>
+          <div class="support-chat-actions">
+            <button class="btn btn-light" id="supportBackBtn" type="button">返回列表</button>
+            <button class="btn btn-red" id="supportEndBtn" type="button">结束聊天</button>
+          </div>
         </div>
         <div class="support-messages" id="supportMessages"></div>
         <form class="support-input-bar" id="supportForm">
@@ -3441,7 +3484,7 @@ function setAddFieldError(id,message){var input=$(id),field=input&&input.closest
   var API_BASE = window.CONFIG.SUPABASE_URL + '/rest/v1/rpc/';
   var API_KEY = window.CONFIG.API_KEY;
   var SESSION_KEY = window.CONFIG.SESSION_KEY;
-  var state = { calls: [], logs: [], selectedId: null, msgTimer: null, messageReqId: 0 };
+  var state = { calls: [], logs: [], selectedId: null, msgTimer: null, messageReqId: 0, joinLoading: false };
 
   function $(id) { return document.getElementById(id); }
   function esc(value) { return window.escapeHtml(value == null ? '' : String(value)); }
@@ -3599,22 +3642,97 @@ function setAddFieldError(id,message){var input=$(id),field=input&&input.closest
     }, 1000);
   }
 
+  function waitMs(ms) {
+    return new Promise(function (resolve) { setTimeout(resolve, ms); });
+  }
+
+  function setSupportJoinStep(name, stepState) {
+    var step = document.querySelector('#supportJoinLoading [data-join-step="' + name + '"]');
+    if (!step) return;
+    step.classList.remove('active', 'done', 'error');
+    if (stepState) step.classList.add(stepState);
+    var dot = step.querySelector('.dot');
+    if (dot) {
+      if (stepState === 'done') dot.textContent = '✓';
+      else if (stepState === 'error') dot.textContent = '!';
+      else dot.textContent = name === 'join' ? '1' : (name === 'profile' ? '2' : '3');
+    }
+    var text = $('supportJoinLoadingText');
+    if (text && stepState === 'active') {
+      if (name === 'join') text.textContent = '正在接入用户呼叫…';
+      if (name === 'profile') text.textContent = '正在读取会话资料和设备信息…';
+      if (name === 'messages') text.textContent = '正在加载系统提示和聊天记录…';
+    }
+  }
+
+  function showSupportJoinLoading() {
+    var box = $('supportJoinLoading');
+    if (!box) return;
+    box.hidden = false;
+    ['join', 'profile', 'messages'].forEach(function (name) { setSupportJoinStep(name, ''); });
+    setSupportJoinStep('join', 'active');
+  }
+
+  function hideSupportJoinLoading() {
+    var box = $('supportJoinLoading');
+    if (box) box.hidden = true;
+  }
+
+  function openSupportWorkspace() {
+    var workspace = $('supportWorkspace');
+    workspace.hidden = false;
+    workspace.classList.add('fullscreen');
+    requestAnimationFrame(function () {
+      var box = $('supportMessages');
+      if (box) box.scrollTop = box.scrollHeight;
+    });
+  }
+
+  function closeSupportWorkspace() {
+    var workspace = $('supportWorkspace');
+    workspace.classList.remove('fullscreen');
+    workspace.hidden = true;
+  }
+
   async function joinSession(id) {
+    if (state.joinLoading) return;
+    state.joinLoading = true;
+    showSupportJoinLoading();
+    var startedAt = Date.now();
     try {
+      setSupportJoinStep('join', 'active');
       var session = await rpc('support_admin_join', {
         p_session_id: id,
         p_admin_email: adminEmail()
       });
+      setSupportJoinStep('join', 'done');
+
+      setSupportJoinStep('profile', 'active');
       state.selectedId = id;
-      $('supportWorkspace').hidden = false;
       $('supportChatTitle').textContent = platformName(session.platform) + ' · 人工聊天';
       $('supportChatMeta').textContent = '设备：' + shortDevice(session.device_id) + '　IP：' + (session.ip || '未获取');
-      await loadWorkspaceMessages(id);
+      setSupportJoinStep('profile', 'done');
+
+      setSupportJoinStep('messages', 'active');
+      var messagesPromise = rpc('support_admin_messages', { p_session_id: id });
+      var minimumLoading = waitMs(520);
+      var rows = await messagesPromise;
+      await minimumLoading;
+      if (state.selectedId !== id) return;
+      renderMessages($('supportMessages'), rows || []);
+      setSupportJoinStep('messages', 'done');
+
+      var elapsed = Date.now() - startedAt;
+      if (elapsed < 720) await waitMs(720 - elapsed);
+      hideSupportJoinLoading();
+      openSupportWorkspace();
       startMessagePolling();
-      $('supportWorkspace').scrollIntoView({ behavior: 'smooth', block: 'start' });
       loadCalls(true);
     } catch (err) {
+      hideSupportJoinLoading();
       if (window.toast) window.toast(err.message);
+    } finally {
+      state.joinLoading = false;
     }
   }
 
@@ -3624,7 +3742,7 @@ function setAddFieldError(id,message){var input=$(id),field=input&&input.closest
     try {
       await rpc('support_admin_end', { p_session_id: state.selectedId });
       stopMessagePolling();
-      $('supportWorkspace').hidden = true;
+      closeSupportWorkspace();
       state.selectedId = null;
       if (window.toast) window.toast('聊天已结束');
       loadCalls(true);
@@ -3682,6 +3800,7 @@ function setAddFieldError(id,message){var input=$(id),field=input&&input.closest
   $('supportCallRefresh').addEventListener('click', function () { loadCalls(false); });
   $('supportLogRefresh').addEventListener('click', function () { loadLogs(false); });
   $('supportEndBtn').addEventListener('click', endSession);
+  $('supportBackBtn').addEventListener('click', function () { closeSupportWorkspace(); });
   $('supportLogClose').addEventListener('click', function () { $('supportLogDetail').hidden = true; });
 
   $('supportCallList').addEventListener('click', function (event) {
