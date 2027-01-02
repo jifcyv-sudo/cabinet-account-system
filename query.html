@@ -4327,8 +4327,14 @@
       messages.innerHTML = '';
       input.value = '';
       if (profHint) profHint.hidden = true;
+      showTyping();
+      replyTimer = setTimeout(function () {
+        removeTyping();
+        addMessage('bot', greetings[page] || greetings.query);
+        replyTimer = null;
+        updateSendButton();
+      }, 1000);
       updateSendButton();
-      addMessage('bot', greetings[page] || greetings.query);
     }
 
     function openPanel() {
