@@ -4291,10 +4291,73 @@
       scrollToBottom();
     }
 
+    function normalizeChatText(text) {
+      return String(text || '').toLowerCase().replace(/[\s\p{P}\p{S}]/gu, '');
+    }
+
+    function looksUnintelligible(raw) {
+      var clean = normalizeChatText(raw);
+      if (!clean) return true;
+      if (/^(.)\1{3,}$/u.test(clean)) return true;
+      if (/^(asdf|qwer|zxcv|qwerty|asdfgh|qwert|zxcvbn|lkjh|poiuy|mnbvc)/.test(clean)) return true;
+      var cjkCount = (clean.match(/[\u4e00-\u9fa5]/g) || []).length;
+      var letterCount = (clean.match(/[a-z]/g) || []).length;
+      if (cjkCount === 0 && letterCount >= 4 && !/[aeiou]/.test(clean)) return true;
+      return false;
+    }
+
+    function safetyReply(t) {
+      var requestHelp = /(怎么|如何|怎样|教我|教教|帮我|帮忙|教程|方法|技巧|步骤|工具|软件|源码|代码)/.test(t);
+      var unsafeTopic = /(诈骗|骗钱|骗号|盗号|偷号|盗取|窃取|入侵|侵入|破解|爆破|撞库|木马|病毒|勒索|洗钱|赌博|贩毒|吸毒|制毒|伤人|杀人|爆炸|枪支|弹药|翻墙|科学上网|绕过风控|绕过检测|破解风控|躲避检测|规避检测|钓鱼网站|伪造网站)/.test(t);
+      if (unsafeTopic && requestHelp) {
+        return '这个问题我不能提供帮助哦。我们还是回到账号查询、提交或页面使用问题上吧。';
+      }
+      if (/(违法|犯罪|犯法|坐牢|判刑|法律|律师|起诉)/.test(t)) {
+        return '这个话题我不方便聊哦。你可以告诉我账号查询、提交或页面使用中遇到的问题。';
+      }
+      return '';
+    }
+
+    function thinkReply(raw, t) {
+      var n = normalizeChatText(raw);
+
+      if (/^(你好|您好|嗨|哈喽|哈啰|hi|hello|hey|在吗|在么|在不在|有人吗|客服在吗)$/.test(n)) {
+        return '你好呀，遇到什么问题了吗？';
+      }
+      if (/你是真人吗|你是真人|是真人吗|你是机器人吗|你是机器人|你是ai吗|你是ai|你是人工智能|是不是机器人|真人客服吗/.test(n)) {
+        return '我不是真人哦，我是智能客服，你遇到什么问题了吗？';
+      }
+      if (/你是谁|你叫什么|你的名字|什么客服/.test(n)) {
+        return '我是小宋客服机器人，主要帮你处理这个站台的查询、提交和使用问题。你遇到什么问题了吗？';
+      }
+      if (/你会什么|你能做什么|有什么功能|帮助|菜单|怎么用客服|使用说明/.test(n)) {
+        return '你可以直接回复数字：1-4 对应常见问题，5 是传呼人工客服；也可以直接描述页面提示。';
+      }
+      if (/谢谢|感谢|多谢|辛苦了|thx|thanks|thankyou/.test(n)) {
+        return '不客气呀，如果还有查询、提交或页面使用问题，随时发给我。';
+      }
+      if (/再见|拜拜|晚安|走了|下线/.test(n)) {
+        return '再见呀，遇到问题随时回来找我。';
+      }
+      if (/^(嗯+|哦+|好的?|行|ok|okay|收到|知道了)$/.test(n)) {
+        return '好的，如果你后面遇到问题，直接把页面提示或操作步骤发给我就行。';
+      }
+      if (/你吃饭了吗|你多大|你几岁|你是男是女|你有对象吗|天气|讲个笑话|陪我聊天|聊聊天/.test(n)) {
+        return '我主要负责这个站台的客服问题，闲聊可能帮不上太多哦。你可以说说卡密查询、提交失败、邮箱格式或封禁申诉方面的问题。';
+      }
+      if (looksUnintelligible(raw)) {
+        return '你在说什么呀，是遇到问题了吗？';
+      }
+      return '我暂时没完全理解你的意思。你可以回复数字 1-5，或描述具体操作和页面提示；不要发送密码、完整卡密或验证码。';
+    }
+
     function pickAnswer(text) {
       var raw = String(text || '').trim();
       var t = raw.toLowerCase().replace(/\s+/g, '');
       var list = answers[page] || answers.query;
+
+      var safety = safetyReply(t);
+      if (safety) return safety;
 
       if (/^5$/.test(raw) || /人工客服|传呼人工|传唤人工/.test(t)) {
         return '正在呼叫人工客服，请稍等';
@@ -4315,7 +4378,7 @@
         if (/泄漏|泄露|隐私|安全|信息安全|会不会.*信息/.test(t)) return list.three;
         if (/邮箱|格式|@|email/.test(t)) return list.four;
       }
-      return list.five;
+      return thinkReply(raw, t);
     }
 
     function updateSendButton() {
