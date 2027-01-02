@@ -1,7 +1,14 @@
 -- ============================================================
 -- Bomtoon 申诉自动审核机器人（Supabase / PostgreSQL）
 -- 作用：管理员关闭网页后，数据库每分钟自动处理 pending 申诉。
--- 规则：只有 approved / rejected 两种结果；无法确认误封时默认 rejected。
+-- 规则：
+--   1. 辱骂、威胁类申诉直接驳回；
+--   2. 申诉承认违规时，写死 20% 概率直接放行；
+--   3. 未抽中或未承认违规时，读取 device_bans 原始封禁原因，
+--      与申诉内容做证据比对；
+--   4. 抓包、代理、批量查询、爆破等严重风控证据且申诉描述矛盾，驳回；
+--   5. 网络波动类误触发且申诉说明相符，可通过；
+--   6. 证据不足或找不到封禁记录时保守驳回，管理员可人工复核。
 -- 执行方式：Supabase Dashboard -> SQL Editor -> 整段粘贴 -> Run。
 -- ============================================================
 
@@ -57,15 +64,24 @@ as $$
 declare
   v_id bigint;
   v_code text;
+  v_fp text;
   v_content text;
   v_note text;
   v_act text;
+
+  v_ban_reason text := '';
+  v_ban_code text;
+  v_ban_fp text;
+  v_ban_kind text := 'unknown';
 
   v_has_prof boolean;
   v_has_apology boolean;
   v_has_false boolean;
   v_has_absurd boolean;
-  v_is_long boolean;
+  v_has_admit boolean;
+  v_has_attack_word boolean;
+  v_has_network_word boolean;
+  v_random numeric;
 
   v_enabled text;
   v_processed integer := 0;
@@ -84,10 +100,11 @@ begin
   -- 防止定时任务和手动调用同时处理同一批申诉。
   perform pg_try_advisory_xact_lock(hashtext('cabinet_auto_appeal_bot'));
 
-  for v_id, v_code, v_content in
+  for v_id, v_code, v_fp, v_content in
     select
       a.id,
       a.code,
+      a.fp,
       coalesce(a.content, '')
     from public.ban_appeals a
     where a.status = 'pending'
@@ -95,12 +112,48 @@ begin
     for update skip locked
   loop
     v_content := coalesce(v_content, '');
+    v_ban_reason := '';
+    v_ban_code := null;
+    v_ban_fp := null;
+    v_ban_kind := 'unknown';
+
+    -- 优先按封禁代码匹配，其次按设备指纹匹配；优先取仍处于 active 的最新记录。
+    select b.reason, b.code, b.fp
+    into v_ban_reason, v_ban_code, v_ban_fp
+    from public.device_bans b
+    where (
+        coalesce(v_code, '') <> '' and b.code = v_code
+      )
+      or (
+        v_fp is not null and b.fp = v_fp
+      )
+    order by coalesce(b.active, true) desc, b.created_at desc
+    limit 1;
+
+    v_ban_reason := coalesce(v_ban_reason, '');
 
     v_has_prof := v_content ~* '(傻逼|煞笔|沙比|智障|脑残|废物|垃圾|恶心|滚蛋|妈的|他妈的|操你|狗东西|畜生|骗子系统|破系统|狗管理|去死)';
     v_has_apology := v_content ~* '(对不起|抱歉|不好意思|我错了|我不该|不该作弊|以后不会|再也不会|不会再犯|保证不再|求原谅|谅解|原谅我)';
     v_has_false := v_content ~* '(误封|误判|没作弊|没有作弊|正常使用|没用代理|没有用代理|没开代理|没开vpn|没有开vpn|没挂梯子|什么都没做|不是我的设备|只是正常查询|只是刷新|没有攻击|家里宽带|正常输入)';
     v_has_absurd := v_content ~* '(赔钱|赔我|必须马上|赶紧给我解|凭什么封|不给我就|举报你们|曝光你们|天天来闹)';
-    v_is_long := length(regexp_replace(v_content, '\s+', '', 'g')) >= 12;
+
+    -- 承认违规/认错关键词。
+    v_has_admit := v_content ~* '(我错了|对不起|抱歉|不好意思|我不该|我确实|我承认|是我.*(做|开|用|刷|查|弄)|我开了|我用了|我抓包|我批量|我刷了|我频繁|操作不当|不小心|以后不会|再也不会|保证不再|求原谅|谅解|原谅我)';
+
+    -- 申诉中是否出现与严重风控证据对应的行为词。
+    v_has_attack_word := v_content ~* '(抓包|中间人|代理|vpn|梯子|翻墙|批量|爆破|试卡|刷卡|高频|频繁|反复查询|请求过多|节点|机房|数据中心|模拟器|脚本|自动查询|抓包工具)';
+
+    -- 申诉中是否出现网络波动类说明。
+    v_has_network_word := v_content ~* '(网络|wifi|流量|信号|波动|丢包|延迟|抖动|切换|ip|出口|家里宽带|手机热点|重启|飞行模式)';
+
+    -- 后台封禁原因分类。
+    v_ban_kind := case
+      when v_ban_reason ~* '(抓包|中间人|代理|vpn|梯子|翻墙|批量|爆破|试卡|刷卡|高频|频繁|异常请求|请求过多|节点|机房|数据中心|脚本|模拟器|出口.?ip.*(跳|变化|波动)|ip.*(跳|变化|波动))'
+        then 'attack'
+      when v_ban_reason ~* '(网络|波动|丢包|抖动|延迟|不稳定|超时|连接失败|ip.*变化|出口.?ip)'
+        then 'network'
+      else 'unknown'
+    end;
 
     if v_has_prof then
       v_act := 'rejected';
@@ -108,13 +161,49 @@ begin
     elsif v_has_absurd and not v_has_apology then
       v_act := 'rejected';
       v_note := '机器人驳回：内容属于无理取闹或威胁';
-    elsif (v_has_apology or v_has_false) and v_is_long then
-      v_act := 'approved';
-      v_note := '机器人通过：' || case when v_has_apology then '诚恳说明并道歉' else '说明属于误封' end || '，且无辱骂内容';
     else
-      -- 机器人没有“等待人工”选项；证据不足时保守驳回，避免误解封。
-      v_act := 'rejected';
-      v_note := '机器人驳回：申诉理由不充分或无法确认误封';
+      v_random := random();
+
+      if v_has_admit and v_random <= 0.20 then
+        -- 写死 20% 认错放行概率；每次申诉独立随机。
+        v_act := 'approved';
+        v_note := '机器人通过：申诉承认相关操作，命中写死的20%随机放行；本次随机值='
+          || round(v_random::numeric, 3)
+          || '。';
+      else
+        -- 未命中 20%，或申诉没有认错：读取后台封禁证据进行比对。
+        if v_ban_kind = 'attack' then
+          if v_has_admit or v_has_attack_word then
+            v_act := 'rejected';
+            v_note := '机器人驳回：后台封禁证据为“' || left(v_ban_reason, 120)
+              || '”，申诉描述与抓包、代理、批量查询或高频请求等风控记录一致，未命中20%随机放行。';
+          elsif v_has_false then
+            v_act := 'rejected';
+            v_note := '机器人驳回：后台封禁证据为“' || left(v_ban_reason, 120)
+              || '”，但申诉仅称误封或无操作，未解释抓包、代理、批量查询等记录，证据比对不一致。';
+          else
+            v_act := 'rejected';
+            v_note := '机器人驳回：后台封禁证据为“' || left(v_ban_reason, 120)
+              || '”，申诉内容未能说明合理原因。';
+          end if;
+        elsif v_ban_kind = 'network' then
+          if v_has_network_word or v_has_false then
+            v_act := 'approved';
+            v_note := '机器人通过：后台封禁原因偏向网络波动，申诉内容与网络环境说明相符，按误触发放行。';
+          else
+            v_act := 'rejected';
+            v_note := '机器人驳回：后台封禁原因偏向网络波动，但申诉未提供对应网络情况说明。';
+          end if;
+        else
+          if v_has_false and not v_has_admit then
+            v_act := 'rejected';
+            v_note := '机器人驳回：未找到可核对的设备封禁记录，且申诉仅称误封，保守驳回；如确有误判可联系管理员人工复核。';
+          else
+            v_act := 'rejected';
+            v_note := '机器人驳回：缺少可比对的封禁原因，或申诉说明不足，保守驳回。';
+          end if;
+        end if;
+      end if;
     end if;
 
     begin
