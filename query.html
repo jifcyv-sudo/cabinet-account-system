@@ -2,7 +2,7 @@
 <html lang="zh-CN">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content">
   <title>Bomtoon成品账号</title>
 <script>
   (function () {
@@ -965,7 +965,7 @@
     .cs-fab {
       position: fixed;
       right: 12px;
-      bottom: calc(14px + env(safe-area-inset-bottom));
+      bottom: calc(30px + env(safe-area-inset-bottom));
       z-index: 1000;
       display: flex;
       flex-direction: column;
@@ -1100,8 +1100,8 @@
     .cs-input-bar {
       flex: none;
       display: flex;
-      gap: 8px;
-      padding: 10px 12px calc(10px + env(safe-area-inset-bottom));
+      gap: 7px;
+      padding: 8px 10px calc(8px + env(safe-area-inset-bottom));
       border-top: 1px solid #e6ece9;
       background: #fff;
     }
@@ -1141,11 +1141,31 @@
         right: 0;
         bottom: 0;
         width: 100vw;
+        height: 100vh;
         height: 100dvh;
-        max-height: none;
+        max-height: 100vh;
+        max-height: 100dvh;
         border: 0;
         border-radius: 0;
       }
+      .cs-header { padding: 10px 12px; }
+      .cs-messages { gap: 10px; padding: 10px; }
+      .cs-bubble { max-width: 82%; padding: 9px 11px; font-size: 14px; }
+      .cs-input-bar {
+        gap: 7px;
+        padding: 8px 10px calc(8px + env(safe-area-inset-bottom));
+      }
+      .cs-input {
+        height: 38px;
+        padding: 0 12px;
+        font-size: 16px;
+      }
+      .cs-send {
+        width: 38px;
+        height: 38px;
+        border-radius: 12px;
+      }
+      .cs-send svg { width: 18px; height: 18px; }
     }
 
   </style>
@@ -4233,12 +4253,16 @@
       panel.hidden = false;
       widget.hidden = true;
       resetChat();
+      setTimeout(syncCsViewport, 60);
+      setTimeout(syncCsViewport, 320);
       setTimeout(function () { try { input.focus(); } catch (e) {} }, 260);
     }
 
     function closePanel() {
       panel.hidden = true;
       widget.hidden = false;
+      panel.style.bottom = '';
+      panel.style.height = '';
       if (replyTimer) {
         clearTimeout(replyTimer);
         replyTimer = null;
@@ -4246,6 +4270,24 @@
       removeTyping();
       try { input.blur(); } catch (e) {}
     }
+
+    function syncCsViewport() {
+      if (panel.hidden || !window.visualViewport || !window.matchMedia('(max-width: 480px)').matches) {
+        panel.style.bottom = '';
+        panel.style.height = '';
+        return;
+      }
+      var vv = window.visualViewport;
+      var gap = Math.max(0, window.innerHeight - vv.height - (vv.offsetTop || 0));
+      panel.style.bottom = gap + 'px';
+      panel.style.height = vv.height + 'px';
+    }
+
+    if (window.visualViewport) {
+      window.visualViewport.addEventListener('resize', syncCsViewport);
+      window.visualViewport.addEventListener('scroll', syncCsViewport);
+    }
+    window.addEventListener('resize', syncCsViewport);
 
     widget.addEventListener('click', openPanel);
     closeBtn.addEventListener('click', closePanel);
