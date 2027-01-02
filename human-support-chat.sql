@@ -434,3 +434,5 @@ from pg_proc
 where pronamespace = 'public'::regnamespace
   and proname like 'support_%'
 order by proname;
+
+notify pgrst, 'reload schema';
