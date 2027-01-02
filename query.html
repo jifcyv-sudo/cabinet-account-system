@@ -1027,15 +1027,20 @@
       background: linear-gradient(135deg, #0e9f6e, #0b7d56);
     }
     .cs-header-avatar {
-      width: 34px;
-      height: 34px;
-      display: grid;
-      place-items: center;
+      width: 38px;
+      height: 38px;
       flex: none;
-      border-radius: 11px;
+      overflow: hidden;
+      border-radius: 50%;
       background: rgba(255,255,255,.18);
+      box-shadow: 0 0 0 2px rgba(255,255,255,.28);
     }
-    .cs-header-avatar svg { width: 20px; height: 20px; }
+    .cs-header-avatar img {
+      width: 100%;
+      height: 100%;
+      display: block;
+      object-fit: cover;
+    }
     .cs-header-title { font-size: 15px; font-weight: 800; line-height: 1.2; }
     .cs-header-subtitle { margin-top: 2px; font-size: 11px; opacity: .86; }
     .cs-close {
@@ -1064,16 +1069,19 @@
     .cs-row { display: flex; align-items: flex-end; gap: 8px; max-width: 100%; }
     .cs-row.user { justify-content: flex-end; }
     .cs-bot-avatar {
-      width: 30px;
-      height: 30px;
-      display: grid;
-      place-items: center;
+      width: 32px;
+      height: 32px;
       flex: none;
-      border-radius: 10px;
+      overflow: hidden;
+      border-radius: 50%;
       background: #e7f5ef;
-      color: #0b7d56;
-      font-size: 12px;
-      font-weight: 800;
+      box-shadow: 0 1px 4px rgba(15,23,42,.12);
+    }
+    .cs-bot-avatar img {
+      width: 100%;
+      height: 100%;
+      display: block;
+      object-fit: cover;
     }
     .cs-bubble {
       max-width: 78%;
@@ -4107,12 +4115,7 @@
   <section class="cs-panel" id="csPanel" hidden role="dialog" aria-label="客服机器人">
     <header class="cs-header">
       <span class="cs-header-avatar" aria-hidden="true">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-          <path d="M4 13v-1a8 8 0 0 1 16 0v1"></path>
-          <rect x="3" y="13" width="4" height="7" rx="2"></rect>
-          <rect x="17" y="13" width="4" height="7" rx="2"></rect>
-          <path d="M20 20a4 4 0 0 1-4 3h-3"></path>
-        </svg>
+        <img src="images/cs-avatar.webp" alt="">
       </span>
       <div>
         <div class="cs-header-title">小宋客服机器人</div>
@@ -4177,7 +4180,10 @@
       if (role === 'bot') {
         var avatar = document.createElement('div');
         avatar.className = 'cs-bot-avatar';
-        avatar.textContent = '客';
+        var avatarImg = document.createElement('img');
+        avatarImg.src = 'images/cs-avatar.webp';
+        avatarImg.alt = '客服头像';
+        avatar.appendChild(avatarImg);
         row.appendChild(avatar);
       }
       var bubble = document.createElement('div');
@@ -4200,7 +4206,10 @@
       row.className = 'cs-row bot cs-typing';
       var avatar = document.createElement('div');
       avatar.className = 'cs-bot-avatar';
-      avatar.textContent = '客';
+      var typingAvatarImg = document.createElement('img');
+      typingAvatarImg.src = 'images/cs-avatar.webp';
+      typingAvatarImg.alt = '客服头像';
+      avatar.appendChild(typingAvatarImg);
       var bubble = document.createElement('div');
       bubble.className = 'cs-bubble';
       bubble.textContent = '正在输入…';
