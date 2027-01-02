@@ -4296,6 +4296,10 @@
       var t = raw.toLowerCase().replace(/\s+/g, '');
       var list = answers[page] || answers.query;
 
+      if (/^5$/.test(raw) || /人工客服|传呼人工|传唤人工/.test(t)) {
+        return '正在呼叫人工客服，请稍等';
+      }
+
       if (/^[1-5]$/.test(raw)) {
         return list[['one', 'two', 'three', 'four', 'five'][Number(raw) - 1]];
       }
