@@ -420,7 +420,7 @@ grant execute on function public.support_admin_messages(uuid) to authenticated;
 grant execute on function public.support_admin_send(uuid, text) to authenticated;
 grant execute on function public.support_admin_end(uuid) to authenticated;
 
--- 自检：应返回两张表和 8 个函数
+-- 自检：应返回两张表和 9 个函数
 select 'support_sessions' as object_name, count(*) as exists_count
 from information_schema.tables
 where table_schema = 'public' and table_name = 'support_sessions'
