@@ -932,6 +932,33 @@
       color: #777;
       letter-spacing: .2px;
     }
+    .appeal-reason-box {
+      width: 100%;
+      max-width: 320px;
+      margin-top: 24px;
+      padding: 14px 16px;
+      border: 1px solid #e2e8f0;
+      border-radius: 12px;
+      background: #f8fafc;
+      text-align: center;
+    }
+    .appeal-reason-text {
+      margin: 0;
+      font-size: 13px;
+      line-height: 1.8;
+      color: #64748b;
+      word-break: break-word;
+    }
+    .appeal-reason-label {
+      font-weight: 700;
+      color: #334155;
+    }
+    .appeal-reason-final {
+      display: block;
+      margin-top: 7px;
+      font-weight: 700;
+      color: #b91c1c;
+    }
 
   </style>
 </head>
@@ -2014,6 +2041,12 @@
           </svg>
         </div>
         <p class="appeal-result-text">你的审核未通过，将自动返回界面</p>
+        <div class="appeal-reason-box">
+          <p class="appeal-reason-text">
+            <span class="appeal-reason-label">系统：</span><span id="appealFailReason">正在读取审核原因…</span>
+            <span class="appeal-reason-final">申诉结果已驳回</span>
+          </p>
+        </div>
       </div>
     </div>
   </div>
@@ -3485,23 +3518,42 @@
         }, 2200);
       }
 
-      function showAppealFail(autoReturn) {
+      function showAppealFail(autoReturn, reason) {
         var form = el('appealFormCard');
         var done = el('appealDoneCard');
         var fail = el('appealFailCard');
         var approved = el('appealApprovedCard');
         var sheet = el('appealSheet');
+        var reasonBox = el('appealFailReason');
         clearAppealResultTimer();
         if (form) form.hidden = true;
         if (done) done.hidden = true;
         if (approved) approved.hidden = true;
         if (fail) fail.hidden = false;
+        if (reasonBox) {
+          var reasonText = String(reason || '').trim();
+          reasonBox.textContent = reasonText || '系统未返回具体原因，请联系管理员核实。';
+        }
         if (sheet) sheet.classList.add('is-fullscreen');
         stopAppealWatch();
         appealWaiting = false;
         if (autoReturn !== false) {
-          appealResultTimer = setTimeout(function () { appealReturn(); }, 2200);
+          appealResultTimer = setTimeout(function () { appealReturn(); }, 5000);
         }
+      }
+
+      function presentAppealRejected(data) {
+        var directReason = data && (data.note || data.reason || data.message || data.error);
+        if (directReason) {
+          showAppealFail(true, directReason);
+          return;
+        }
+        banRpc('appeal_result_reason', { p_fp: deviceFP() }).then(function (r) {
+          var fallbackReason = r && (r.reason || r.note || r.message || r.error);
+          showAppealFail(true, fallbackReason || '');
+        }).catch(function () {
+          showAppealFail(true, '');
+        });
       }
 
       function appealOpenSheet() {
@@ -3529,7 +3581,7 @@
           } else if (d.status === 'approved') {
             showAppealApproved();
           } else if (d.status === 'rejected') {
-            showAppealFail(true);
+            presentAppealRejected(d);
           }
         }).catch(function () {});
       }
@@ -3591,7 +3643,7 @@
           }
 
           if (d.status === 'rejected') {
-            showAppealFail(true);
+            presentAppealRejected(d);
           }
         }).catch(function () {});
       }
