@@ -1064,12 +1064,13 @@
       flex: 1;
       min-height: 0;
       overflow-y: auto;
+      overflow-anchor: none;
       display: flex;
       flex-direction: column;
       gap: 12px;
       padding: 14px 12px;
       background: #f6f8f7;
-      scroll-behavior: smooth;
+      scroll-behavior: auto;
     }
     .cs-row { display: flex; align-items: flex-end; gap: 8px; max-width: 100%; }
     .cs-row.user { justify-content: flex-end; }
@@ -4246,6 +4247,13 @@
       messages.scrollTop = messages.scrollHeight;
     }
 
+    function pinChatToBottomSoon() {
+      requestAnimationFrame(scrollToBottom);
+      setTimeout(scrollToBottom, 80);
+      setTimeout(scrollToBottom, 260);
+      setTimeout(scrollToBottom, 560);
+    }
+
     function addMessage(role, text) {
       var row = document.createElement('div');
       row.className = 'cs-row ' + role;
@@ -4436,17 +4444,26 @@
       var gap = Math.max(0, window.innerHeight - vv.height - (vv.offsetTop || 0));
       panel.style.bottom = gap + 'px';
       panel.style.height = vv.height + 'px';
+      requestAnimationFrame(scrollToBottom);
+      setTimeout(scrollToBottom, 120);
     }
 
     if (window.visualViewport) {
-      window.visualViewport.addEventListener('resize', syncCsViewport);
+      window.visualViewport.addEventListener('resize', function () {
+        syncCsViewport();
+        pinChatToBottomSoon();
+      });
       window.visualViewport.addEventListener('scroll', syncCsViewport);
     }
-    window.addEventListener('resize', syncCsViewport);
+    window.addEventListener('resize', function () {
+      syncCsViewport();
+      pinChatToBottomSoon();
+    });
 
     widget.addEventListener('click', openPanel);
     closeBtn.addEventListener('click', closePanel);
 
+    input.addEventListener('focus', pinChatToBottomSoon);
     input.addEventListener('input', function () {
       updateSendButton();
       updateProfHint();
