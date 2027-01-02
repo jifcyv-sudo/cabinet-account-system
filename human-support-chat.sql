@@ -32,6 +32,9 @@ create index if not exists support_sessions_device_idx
 create index if not exists support_messages_session_idx
   on public.support_messages (session_id, id);
 
+alter table public.support_messages
+  add column if not exists read_at timestamptz;
+
 alter table public.support_sessions enable row level security;
 alter table public.support_messages enable row level security;
 
@@ -96,6 +99,7 @@ as $$
 declare
   v_session public.support_sessions%rowtype;
   v_messages jsonb;
+  v_read_states jsonb;
 begin
   select * into v_session
   from public.support_sessions
@@ -105,20 +109,45 @@ begin
     raise exception '会话不存在或已失效';
   end if;
 
+  -- 人工聊天进行中，用户打开客服窗轮询时，把人工消息标记为用户已读
+  if v_session.status = 'active' then
+    update public.support_messages
+    set read_at = now()
+    where session_id = p_session_id
+      and sender = 'admin'
+      and read_at is null;
+  end if;
+
   select coalesce(jsonb_agg(jsonb_build_object(
     'id', id,
     'sender', sender,
     'content', content,
-    'created_at', created_at
+    'created_at', created_at,
+    'read_at', read_at
   ) order by id), '[]'::jsonb)
   into v_messages
   from public.support_messages
   where session_id = p_session_id
     and id > coalesce(p_after_id, 0);
 
+  select coalesce(jsonb_agg(jsonb_build_object(
+    'id', id,
+    'sender', sender,
+    'read_at', read_at
+  ) order by id desc), '[]'::jsonb)
+  into v_read_states
+  from (
+    select id, sender, read_at
+    from public.support_messages
+    where session_id = p_session_id
+    order by id desc
+    limit 100
+  ) recent_messages;
+
   return jsonb_build_object(
     'session', row_to_json(v_session),
-    'messages', v_messages
+    'messages', v_messages,
+    'read_states', v_read_states
   );
 end;
 $$;
@@ -263,6 +292,12 @@ begin
     raise exception '呼叫不存在';
   end if;
 
+  update public.support_messages
+  set read_at = now()
+  where session_id = p_session_id
+    and sender = 'user'
+    and read_at is null;
+
   insert into public.support_messages (session_id, sender, content)
   select p_session_id, 'system', '系统：人工客服已介入'
   where not exists (
@@ -293,12 +328,23 @@ as $$
 begin
   perform public.support_require_admin();
 
+  -- 管理员正在查看聊天时，把用户消息标记为管理员已读；结束后的会话不再更新已读
+  update public.support_messages m
+  set read_at = now()
+  from public.support_sessions s
+  where m.session_id = p_session_id
+    and m.session_id = s.id
+    and s.status = 'active'
+    and m.sender = 'user'
+    and m.read_at is null;
+
   return coalesce((
     select jsonb_agg(jsonb_build_object(
       'id', id,
       'sender', sender,
       'content', content,
-      'created_at', created_at
+      'created_at', created_at,
+      'read_at', read_at
     ) order by id)
     from public.support_messages
     where session_id = p_session_id

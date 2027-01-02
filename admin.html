@@ -949,6 +949,12 @@ tbody tr:hover td{background:#f8fbff!important;}
   .support-msg.user { align-self:flex-end; background:#0e9f6e; color:#fff; border-bottom-right-radius:4px; }
   .support-msg.admin { align-self:flex-start; background:#fff; border:1px solid #e2e8f0; color:#1f2937; border-bottom-left-radius:4px; }
   .support-msg.system { align-self:center; max-width:92%; background:#f8fafc; border:1px solid #cbd5e1; color:#94a3b8; font-size:12px; text-align:center; border-radius:8px; padding:4px 10px; }
+  .support-msg-wrap { display:flex; flex-direction:column; max-width:78%; min-width:0; }
+  .support-msg-wrap.user { align-self:flex-end; align-items:flex-end; }
+  .support-msg-wrap.admin { align-self:flex-start; align-items:flex-start; }
+  .support-msg-wrap .support-msg { max-width:100%; }
+  .support-read { min-height:14px; margin:3px 4px 0; font-size:10px; line-height:1.2; color:#94a3b8; }
+  .support-read.read { color:#047857; }
   .support-input-bar { display:flex; gap:8px; padding:10px; border-top:1px solid #e2e8f0; background:#fff; }
   .support-input-bar input { flex:1; min-width:0; height:40px; border:1px solid #cbd5e1; border-radius:999px; padding:0 14px; font-size:13px; outline:none; }
   .support-input-bar input:focus { border-color:#2f6fed; box-shadow:0 0 0 3px rgba(47,111,237,.12); }
@@ -1236,7 +1242,7 @@ tbody tr:hover td{background:#f8fbff!important;}
         <div class="support-messages" id="supportMessages"></div>
         <form class="support-input-bar" id="supportForm">
           <input id="supportInput" type="text" autocomplete="off" maxlength="1000" placeholder="输入人工回复，回车或点击发送">
-          <button class="btn btn-blue" type="submit">发送</button>
+          <button class="btn btn-blue" id="supportSendBtn" type="button">发送</button>
         </form>
       </div>
     </section>
@@ -3543,7 +3549,17 @@ function setAddFieldError(id,message){var input=$(id),field=input&&input.closest
     }
     box.innerHTML = rows.map(function (message) {
       var sender = message.sender === 'user' ? 'user' : (message.sender === 'admin' ? 'admin' : 'system');
-      return '<div class="support-msg ' + sender + '">' + esc(message.content) + '</div>';
+      if (sender === 'system') {
+        return '<div class="support-msg system">' + esc(message.content) + '</div>';
+      }
+      var receipt = '';
+      if (sender === 'admin') {
+        receipt = '<div class="support-read ' + (message.read_at ? 'read' : '') + '">' + (message.read_at ? '用户已读' : '未读') + '</div>';
+      }
+      return '<div class="support-msg-wrap ' + sender + '">' +
+        '<div class="support-msg ' + sender + '">' + esc(message.content) + '</div>' +
+        receipt +
+      '</div>';
     }).join('');
     box.scrollTop = box.scrollHeight;
   }
@@ -3557,12 +3573,28 @@ function setAddFieldError(id,message){var input=$(id),field=input&&input.closest
     if (state.msgTimer) { clearInterval(state.msgTimer); state.msgTimer = null; }
   }
 
+  function bindAdminRealtimeEvents() {
+    if (window.__supportAdminEventsBound) return;
+    window.__supportAdminEventsBound = true;
+    document.addEventListener('visibilitychange', function () {
+      if (!document.hidden && state.selectedId && isView(callsPanel)) {
+        loadWorkspaceMessages(state.selectedId).catch(function () {});
+      }
+    });
+    window.addEventListener('focus', function () {
+      if (state.selectedId && isView(callsPanel)) {
+        loadWorkspaceMessages(state.selectedId).catch(function () {});
+      }
+    });
+  }
+
   function startMessagePolling() {
     stopMessagePolling();
+    bindAdminRealtimeEvents();
     state.msgTimer = setInterval(function () {
       if (!state.selectedId || !isView(callsPanel) || document.hidden) return;
       loadWorkspaceMessages(state.selectedId).catch(function () {});
-    }, 1500);
+    }, 1000);
   }
 
   async function joinSession(id) {
@@ -3663,8 +3695,7 @@ function setAddFieldError(id,message){var input=$(id),field=input&&input.closest
     if (item) openLog(item.getAttribute('data-log-id'));
   });
 
-  $('supportForm').addEventListener('submit', async function (event) {
-    event.preventDefault();
+  async function sendSupportMessage() {
     var input = $('supportInput');
     var content = input.value.trim();
     if (!content || !state.selectedId) return;
@@ -3675,6 +3706,21 @@ function setAddFieldError(id,message){var input=$(id),field=input&&input.closest
     } catch (err) {
       input.value = content;
       if (window.toast) window.toast(err.message);
+    }
+  }
+
+  $('supportForm').addEventListener('submit', function (event) {
+    event.preventDefault();
+    sendSupportMessage();
+  });
+  $('supportSendBtn').addEventListener('click', function (event) {
+    event.preventDefault();
+    sendSupportMessage();
+  });
+  $('supportInput').addEventListener('keydown', function (event) {
+    if (event.key === 'Enter') {
+      event.preventDefault();
+      sendSupportMessage();
     }
   });
 
@@ -3691,7 +3737,7 @@ function setAddFieldError(id,message){var input=$(id),field=input&&input.closest
 
   setInterval(function () {
     if (isView(callsPanel) && !document.hidden) loadCalls(true);
-  }, 3000);
+  }, 1500);
   setInterval(function () {
     if (isView(logsPanel) && !document.hidden) loadLogs(true);
   }, 5000);

@@ -1211,6 +1211,11 @@
     }
     .cs-human-wrap { min-width: 0; max-width: 78%; }
     .cs-human-tag { margin: 0 0 3px 2px; font-size: 10px; line-height: 1; color: #64748b; }
+    .cs-user-wrap { display: flex; flex-direction: column; align-items: flex-end; min-width: 0; max-width: 78%; }
+    .cs-user-wrap .cs-bubble { max-width: 100%; }
+    .cs-read { min-height: 14px; margin: 3px 4px 0; font-size: 10px; line-height: 1.2; color: #94a3b8; text-align: right; }
+    .cs-read.read { color: #0e9f6e; }
+    .cs-read[hidden] { display: none; }
 
   </style>
 </head>
@@ -4516,10 +4521,71 @@
       scrollToBottom();
     }
 
+    function addUserHumanMessage(text, messageId, readAt) {
+      var row = document.createElement('div');
+      row.className = 'cs-row user cs-human-user-row';
+      var wrap = document.createElement('div');
+      wrap.className = 'cs-user-wrap';
+      var bubble = document.createElement('div');
+      bubble.className = 'cs-bubble';
+      bubble.textContent = text;
+      var receipt = document.createElement('div');
+      receipt.className = 'cs-read';
+      receipt.hidden = true;
+      wrap.appendChild(bubble);
+      wrap.appendChild(receipt);
+      row.appendChild(wrap);
+      messages.appendChild(row);
+      if (messageId) row.dataset.messageId = String(messageId);
+      updateUserReceipt(row, readAt, supportState.status);
+      scrollToBottom();
+      return row;
+    }
+
+    function updateUserReceipt(row, readAt, status) {
+      if (!row) return;
+      var receipt = row.querySelector('.cs-read');
+      if (!receipt) return;
+      if (status !== 'active') {
+        receipt.hidden = true;
+        receipt.textContent = '';
+        receipt.classList.remove('read');
+        return;
+      }
+      receipt.hidden = false;
+      receipt.textContent = readAt ? '已读' : '未读';
+      receipt.classList.toggle('read', !!readAt);
+    }
+
+    function updateReadStates(states) {
+      (states || []).forEach(function (state) {
+        if (!state || state.sender !== 'user' || !state.id) return;
+        var row = messages.querySelector('[data-message-id="' + state.id + '"]');
+        if (row) updateUserReceipt(row, state.read_at, supportState.status);
+      });
+    }
+
+    function hideAllReadReceipts() {
+      messages.querySelectorAll('.cs-read').forEach(function (el) {
+        el.hidden = true;
+        el.textContent = '';
+      });
+    }
+
     function renderSupportMessage(message) {
       if (!message) return;
-      if (message.sender === 'system') addSystemMessage(message.content);
-      else if (message.sender === 'admin') addHumanMessage(message.content);
+      if (message.sender === 'system') {
+        addSystemMessage(message.content);
+      } else if (message.sender === 'admin') {
+        addHumanMessage(message.content);
+      } else if (message.sender === 'user') {
+        var existing = message.id ? messages.querySelector('[data-message-id="' + message.id + '"]') : null;
+        if (existing) {
+          updateUserReceipt(existing, message.read_at, supportState.status);
+        } else {
+          addUserHumanMessage(message.content, message.id, message.read_at);
+        }
+      }
     }
 
     async function pollSupport() {
@@ -4539,19 +4605,34 @@
         }
         incoming.forEach(function (message) {
           if (Number(message.id) > supportLastMsgId) supportLastMsgId = Number(message.id);
-          if (message.sender === 'user') return;
           renderSupportMessage(message);
         });
-        if (session.status === 'ended') resetSupportSession();
+        updateReadStates(data.read_states);
+        if (session.status === 'ended') {
+          hideAllReadReceipts();
+          resetSupportSession();
+        }
       } catch (e) {
         if (/会话不存在|已失效|已结束/.test(String(e.message || ''))) resetSupportSession();
       }
     }
 
+    function bindSupportRealtimeEvents() {
+      if (window.__csSupportEventsBound) return;
+      window.__csSupportEventsBound = true;
+      document.addEventListener('visibilitychange', function () {
+        if (!document.hidden && supportState.sessionId && !panel.hidden) pollSupport();
+      });
+      window.addEventListener('focus', function () {
+        if (supportState.sessionId && !panel.hidden) pollSupport();
+      });
+    }
+
     function startSupportPolling() {
       stopSupportPolling();
+      bindSupportRealtimeEvents();
       pollSupport();
-      supportPollTimer = setInterval(pollSupport, 2000);
+      supportPollTimer = setInterval(pollSupport, 1200);
     }
 
     async function startHumanSupport() {
@@ -4719,16 +4800,20 @@
         (supportState.status === 'pending' || supportState.status === 'active');
 
       if (hasSupportSession) {
-        addMessage('user', text);
+        var humanUserRow = addUserHumanMessage(text);
         input.value = '';
         if (profHint) profHint.hidden = true;
         updateSendButton();
         try {
-          await supportRpc('support_user_send', {
+          var savedHumanMessage = await supportRpc('support_user_send', {
             p_session_id: supportState.sessionId,
             p_device_id: supportDeviceId,
             p_content: text
           });
+          if (savedHumanMessage && savedHumanMessage.id && humanUserRow) {
+            humanUserRow.dataset.messageId = String(savedHumanMessage.id);
+            updateUserReceipt(humanUserRow, savedHumanMessage.read_at, supportState.status);
+          }
           pollSupport();
         } catch (err) {
           if (/已结束|不存在|失效/.test(String(err.message || ''))) {
