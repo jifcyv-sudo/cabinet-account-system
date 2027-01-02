@@ -977,6 +977,8 @@ tbody tr:hover td{background:#f8fbff!important;}
   }
   .support-workspace.fullscreen .support-messages {
     flex:1 1 auto; height:auto; min-height:0;
+    overscroll-behavior:contain;
+    touch-action:pan-y;
   }
   .support-workspace.fullscreen .support-input-bar {
     flex:none; padding-bottom:max(10px, env(safe-area-inset-bottom));
@@ -3684,11 +3686,16 @@ function setAddFieldError(id,message){var input=$(id),field=input&&input.closest
     var workspace = $('supportWorkspace');
     if (!workspace || !workspace.classList.contains('fullscreen')) return;
     var viewport = window.visualViewport;
-    var height = viewport ? viewport.height : window.innerHeight;
-    var top = viewport ? viewport.offsetTop : 0;
-    workspace.style.top = top + 'px';
-    workspace.style.height = height + 'px';
-    workspace.style.maxHeight = height + 'px';
+    var keyboardOpen = !!(viewport && window.innerHeight - viewport.height > 80);
+    if (keyboardOpen) {
+      workspace.style.top = '0px';
+      workspace.style.height = viewport.height + 'px';
+      workspace.style.maxHeight = viewport.height + 'px';
+    } else {
+      workspace.style.top = '';
+      workspace.style.height = '';
+      workspace.style.maxHeight = '';
+    }
   }
 
   function lockSupportPageScroll() {
@@ -3833,7 +3840,6 @@ function setAddFieldError(id,message){var input=$(id),field=input&&input.closest
   $('supportBackBtn').addEventListener('click', function () { closeSupportWorkspace(); });
   if (window.visualViewport) {
     window.visualViewport.addEventListener('resize', updateSupportViewport);
-    window.visualViewport.addEventListener('scroll', updateSupportViewport);
   }
   window.addEventListener('resize', updateSupportViewport);
   window.addEventListener('orientationchange', function () { setTimeout(updateSupportViewport, 300); });
