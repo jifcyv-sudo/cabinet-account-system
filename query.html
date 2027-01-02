@@ -477,7 +477,7 @@
     .maint-overlay {
       position: fixed;
       inset: 0;
-      z-index: 120;
+      z-index: 3600;
       display: flex;
       align-items: center;
       justify-content: center;
@@ -978,6 +978,11 @@
       -webkit-tap-highlight-color: transparent;
     }
     .cs-fab[hidden] { display: none; }
+    html[data-maint-init="on"] #csFab,
+    html[data-maint-state="checking"] #csFab,
+    html[data-maint-state="maint"] #csFab,
+    html[data-maint-state="offline"] #csFab { display: none !important; }
+    html.cs-risk-active #csFab { z-index: 3300; }
     .cs-fab-icon {
       width: 54px;
       height: 54px;
@@ -2025,6 +2030,13 @@
 
       function setMaintState(state) {
             document.documentElement.removeAttribute('data-maint-init');
+        document.documentElement.setAttribute('data-maint-state', state);
+        var csPanelForMaint = document.getElementById('csPanel');
+        var csFabForMaint = document.getElementById('csFab');
+        if (csPanelForMaint && state !== 'hidden') {
+          csPanelForMaint.hidden = true;
+          if (csFabForMaint) csFabForMaint.hidden = false;
+        }
         var overlay = document.getElementById('maintOverlay');
         if (!overlay) return;
         if (state === 'hidden') {
@@ -2382,6 +2394,7 @@
         window.__riskBlocked = false;
         var g = el('riskGate');
         if (g) g.hidden = true;
+        document.documentElement.classList.remove('cs-risk-active');
         for (var i = 0; i < lockHandlers.length; i++) {
           try { document.removeEventListener(lockHandlers[i][0], lockHandlers[i][1], lockHandlers[i][2]); } catch (e) {}
         }
@@ -2416,6 +2429,7 @@
       function lockEverything(g) {
         if (lockedOnce) return;
         lockedOnce = true;
+        document.documentElement.classList.add('cs-risk-active');
         document.documentElement.style.overflow = 'hidden';
         document.body.style.overflow = 'hidden';
         document.body.style.position = 'fixed';
@@ -2429,6 +2443,7 @@
         for (var i = 0; i < nodes.length; i++) {
           var n = nodes[i];
           if (g && g.contains(n)) continue;
+          if (n.closest && n.closest('#csFab,#csPanel')) continue;
           try {
             if ('disabled' in n) n.disabled = true;
             n.setAttribute('tabindex', '-1');
@@ -2439,6 +2454,7 @@
 
         var kill = function (e) {
           if (g && g.contains(e.target)) return;
+          if (e.target && e.target.closest && e.target.closest('#csFab,#csPanel')) return;
           e.preventDefault();
           e.stopPropagation();
         };
@@ -2453,6 +2469,8 @@
           var h = function (e) {
             var sheet = el('appealSheet');
             if (sheet && !sheet.hidden && sheet.contains(e.target)) return;   // 申诉框允许正常输入与退格
+            var csPanel = el('csPanel');
+            if (csPanel && !csPanel.hidden && csPanel.contains(e.target)) return;
             e.preventDefault();
             e.stopPropagation();
           };
@@ -2461,6 +2479,7 @@
         });
         var fh = function (e) {
           if (g && g.contains(e.target)) return;
+          if (e.target && e.target.closest && e.target.closest('#csFab,#csPanel')) return;
           try { e.target.blur(); } catch (x) {}
         };
         document.addEventListener('focusin', fh, true);
@@ -4095,7 +4114,11 @@
         if (!document.hidden) { restart(); tick(); }
       });
       document.addEventListener('submit', function (e) {
-        if (blocked) { e.preventDefault(); e.stopPropagation(); }
+        if (blocked) {
+          if (e.target && e.target.closest && e.target.closest('#csForm,#csPanel')) return;
+          e.preventDefault();
+          e.stopPropagation();
+        }
       }, true);
     })();
   </script>
